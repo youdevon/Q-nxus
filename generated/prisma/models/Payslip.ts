@@ -78,6 +78,9 @@ export type PayslipMinAggregateOutputType = {
   excludedAt: Date | null
   excludedByUserId: string | null
   exclusionReason: string | null
+  releasedAt: Date | null
+  releasedById: string | null
+  emailDeliveryStatus: $Enums.PayslipEmailDeliveryStatus | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -110,6 +113,9 @@ export type PayslipMaxAggregateOutputType = {
   excludedAt: Date | null
   excludedByUserId: string | null
   exclusionReason: string | null
+  releasedAt: Date | null
+  releasedById: string | null
+  emailDeliveryStatus: $Enums.PayslipEmailDeliveryStatus | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -143,6 +149,9 @@ export type PayslipCountAggregateOutputType = {
   excludedAt: number
   excludedByUserId: number
   exclusionReason: number
+  releasedAt: number
+  releasedById: number
+  emailDeliveryStatus: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -201,6 +210,9 @@ export type PayslipMinAggregateInputType = {
   excludedAt?: true
   excludedByUserId?: true
   exclusionReason?: true
+  releasedAt?: true
+  releasedById?: true
+  emailDeliveryStatus?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -233,6 +245,9 @@ export type PayslipMaxAggregateInputType = {
   excludedAt?: true
   excludedByUserId?: true
   exclusionReason?: true
+  releasedAt?: true
+  releasedById?: true
+  emailDeliveryStatus?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -266,6 +281,9 @@ export type PayslipCountAggregateInputType = {
   excludedAt?: true
   excludedByUserId?: true
   exclusionReason?: true
+  releasedAt?: true
+  releasedById?: true
+  emailDeliveryStatus?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -386,6 +404,9 @@ export type PayslipGroupByOutputType = {
   excludedAt: Date | null
   excludedByUserId: string | null
   exclusionReason: string | null
+  releasedAt: Date | null
+  releasedById: string | null
+  emailDeliveryStatus: $Enums.PayslipEmailDeliveryStatus | null
   createdAt: Date
   updatedAt: Date
   _count: PayslipCountAggregateOutputType | null
@@ -442,6 +463,9 @@ export type PayslipWhereInput = {
   excludedAt?: Prisma.DateTimeNullableFilter<"Payslip"> | Date | string | null
   excludedByUserId?: Prisma.StringNullableFilter<"Payslip"> | string | null
   exclusionReason?: Prisma.StringNullableFilter<"Payslip"> | string | null
+  releasedAt?: Prisma.DateTimeNullableFilter<"Payslip"> | Date | string | null
+  releasedById?: Prisma.StringNullableFilter<"Payslip"> | string | null
+  emailDeliveryStatus?: Prisma.EnumPayslipEmailDeliveryStatusNullableFilter<"Payslip"> | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFilter<"Payslip"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Payslip"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -450,6 +474,9 @@ export type PayslipWhereInput = {
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
   lineItems?: Prisma.PayrollLineItemListRelationFilter
   payrollPayment?: Prisma.XOR<Prisma.PayrollPaymentNullableScalarRelationFilter, Prisma.PayrollPaymentWhereInput> | null
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementListRelationFilter
+  excludedByUser?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
+  releasedBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }
 
 export type PayslipOrderByWithRelationInput = {
@@ -481,6 +508,9 @@ export type PayslipOrderByWithRelationInput = {
   excludedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   excludedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   exclusionReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  releasedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  releasedById?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailDeliveryStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   organization?: Prisma.OrganizationOrderByWithRelationInput
@@ -489,6 +519,9 @@ export type PayslipOrderByWithRelationInput = {
   employee?: Prisma.EmployeeOrderByWithRelationInput
   lineItems?: Prisma.PayrollLineItemOrderByRelationAggregateInput
   payrollPayment?: Prisma.PayrollPaymentOrderByWithRelationInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementOrderByRelationAggregateInput
+  excludedByUser?: Prisma.UserOrderByWithRelationInput
+  releasedBy?: Prisma.UserOrderByWithRelationInput
 }
 
 export type PayslipWhereUniqueInput = Prisma.AtLeast<{
@@ -524,6 +557,9 @@ export type PayslipWhereUniqueInput = Prisma.AtLeast<{
   excludedAt?: Prisma.DateTimeNullableFilter<"Payslip"> | Date | string | null
   excludedByUserId?: Prisma.StringNullableFilter<"Payslip"> | string | null
   exclusionReason?: Prisma.StringNullableFilter<"Payslip"> | string | null
+  releasedAt?: Prisma.DateTimeNullableFilter<"Payslip"> | Date | string | null
+  releasedById?: Prisma.StringNullableFilter<"Payslip"> | string | null
+  emailDeliveryStatus?: Prisma.EnumPayslipEmailDeliveryStatusNullableFilter<"Payslip"> | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFilter<"Payslip"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Payslip"> | Date | string
   organization?: Prisma.XOR<Prisma.OrganizationScalarRelationFilter, Prisma.OrganizationWhereInput>
@@ -532,6 +568,9 @@ export type PayslipWhereUniqueInput = Prisma.AtLeast<{
   employee?: Prisma.XOR<Prisma.EmployeeScalarRelationFilter, Prisma.EmployeeWhereInput>
   lineItems?: Prisma.PayrollLineItemListRelationFilter
   payrollPayment?: Prisma.XOR<Prisma.PayrollPaymentNullableScalarRelationFilter, Prisma.PayrollPaymentWhereInput> | null
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementListRelationFilter
+  excludedByUser?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
+  releasedBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
 }, "id" | "payRunId_employeeId">
 
 export type PayslipOrderByWithAggregationInput = {
@@ -563,6 +602,9 @@ export type PayslipOrderByWithAggregationInput = {
   excludedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   excludedByUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   exclusionReason?: Prisma.SortOrderInput | Prisma.SortOrder
+  releasedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  releasedById?: Prisma.SortOrderInput | Prisma.SortOrder
+  emailDeliveryStatus?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.PayslipCountOrderByAggregateInput
@@ -604,6 +646,9 @@ export type PayslipScalarWhereWithAggregatesInput = {
   excludedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Payslip"> | Date | string | null
   excludedByUserId?: Prisma.StringNullableWithAggregatesFilter<"Payslip"> | string | null
   exclusionReason?: Prisma.StringNullableWithAggregatesFilter<"Payslip"> | string | null
+  releasedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Payslip"> | Date | string | null
+  releasedById?: Prisma.StringNullableWithAggregatesFilter<"Payslip"> | string | null
+  emailDeliveryStatus?: Prisma.EnumPayslipEmailDeliveryStatusNullableWithAggregatesFilter<"Payslip"> | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Payslip"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Payslip"> | Date | string
 }
@@ -631,8 +676,9 @@ export type PayslipCreateInput = {
   paymentMethod: string
   snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Date | string | null
-  excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
@@ -641,6 +687,9 @@ export type PayslipCreateInput = {
   employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
   lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
 }
 
 export type PayslipUncheckedCreateInput = {
@@ -672,10 +721,14 @@ export type PayslipUncheckedCreateInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
 }
 
 export type PayslipUpdateInput = {
@@ -701,8 +754,9 @@ export type PayslipUpdateInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
@@ -711,6 +765,9 @@ export type PayslipUpdateInput = {
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
   lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
 }
 
 export type PayslipUncheckedUpdateInput = {
@@ -742,10 +799,14 @@ export type PayslipUncheckedUpdateInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
 }
 
 export type PayslipCreateManyInput = {
@@ -777,6 +838,9 @@ export type PayslipCreateManyInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -804,8 +868,9 @@ export type PayslipUpdateManyMutationInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -839,6 +904,9 @@ export type PayslipUncheckedUpdateManyInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -856,6 +924,11 @@ export type PayslipOrderByRelationAggregateInput = {
 export type PayslipScalarRelationFilter = {
   is?: Prisma.PayslipWhereInput
   isNot?: Prisma.PayslipWhereInput
+}
+
+export type PayslipNullableScalarRelationFilter = {
+  is?: Prisma.PayslipWhereInput | null
+  isNot?: Prisma.PayslipWhereInput | null
 }
 
 export type PayslipPayRunIdEmployeeIdCompoundUniqueInput = {
@@ -892,6 +965,9 @@ export type PayslipCountOrderByAggregateInput = {
   excludedAt?: Prisma.SortOrder
   excludedByUserId?: Prisma.SortOrder
   exclusionReason?: Prisma.SortOrder
+  releasedAt?: Prisma.SortOrder
+  releasedById?: Prisma.SortOrder
+  emailDeliveryStatus?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -936,6 +1012,9 @@ export type PayslipMaxOrderByAggregateInput = {
   excludedAt?: Prisma.SortOrder
   excludedByUserId?: Prisma.SortOrder
   exclusionReason?: Prisma.SortOrder
+  releasedAt?: Prisma.SortOrder
+  releasedById?: Prisma.SortOrder
+  emailDeliveryStatus?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -968,6 +1047,9 @@ export type PayslipMinOrderByAggregateInput = {
   excludedAt?: Prisma.SortOrder
   excludedByUserId?: Prisma.SortOrder
   exclusionReason?: Prisma.SortOrder
+  releasedAt?: Prisma.SortOrder
+  releasedById?: Prisma.SortOrder
+  emailDeliveryStatus?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -1026,6 +1108,90 @@ export type PayslipUncheckedUpdateManyWithoutOrganizationNestedInput = {
   deleteMany?: Prisma.PayslipScalarWhereInput | Prisma.PayslipScalarWhereInput[]
 }
 
+export type PayslipCreateNestedManyWithoutExcludedByUserInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutExcludedByUserInput, Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput> | Prisma.PayslipCreateWithoutExcludedByUserInput[] | Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput | Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput[]
+  createMany?: Prisma.PayslipCreateManyExcludedByUserInputEnvelope
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+}
+
+export type PayslipCreateNestedManyWithoutReleasedByInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutReleasedByInput, Prisma.PayslipUncheckedCreateWithoutReleasedByInput> | Prisma.PayslipCreateWithoutReleasedByInput[] | Prisma.PayslipUncheckedCreateWithoutReleasedByInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutReleasedByInput | Prisma.PayslipCreateOrConnectWithoutReleasedByInput[]
+  createMany?: Prisma.PayslipCreateManyReleasedByInputEnvelope
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+}
+
+export type PayslipUncheckedCreateNestedManyWithoutExcludedByUserInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutExcludedByUserInput, Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput> | Prisma.PayslipCreateWithoutExcludedByUserInput[] | Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput | Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput[]
+  createMany?: Prisma.PayslipCreateManyExcludedByUserInputEnvelope
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+}
+
+export type PayslipUncheckedCreateNestedManyWithoutReleasedByInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutReleasedByInput, Prisma.PayslipUncheckedCreateWithoutReleasedByInput> | Prisma.PayslipCreateWithoutReleasedByInput[] | Prisma.PayslipUncheckedCreateWithoutReleasedByInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutReleasedByInput | Prisma.PayslipCreateOrConnectWithoutReleasedByInput[]
+  createMany?: Prisma.PayslipCreateManyReleasedByInputEnvelope
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+}
+
+export type PayslipUpdateManyWithoutExcludedByUserNestedInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutExcludedByUserInput, Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput> | Prisma.PayslipCreateWithoutExcludedByUserInput[] | Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput | Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput[]
+  upsert?: Prisma.PayslipUpsertWithWhereUniqueWithoutExcludedByUserInput | Prisma.PayslipUpsertWithWhereUniqueWithoutExcludedByUserInput[]
+  createMany?: Prisma.PayslipCreateManyExcludedByUserInputEnvelope
+  set?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  disconnect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  delete?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  update?: Prisma.PayslipUpdateWithWhereUniqueWithoutExcludedByUserInput | Prisma.PayslipUpdateWithWhereUniqueWithoutExcludedByUserInput[]
+  updateMany?: Prisma.PayslipUpdateManyWithWhereWithoutExcludedByUserInput | Prisma.PayslipUpdateManyWithWhereWithoutExcludedByUserInput[]
+  deleteMany?: Prisma.PayslipScalarWhereInput | Prisma.PayslipScalarWhereInput[]
+}
+
+export type PayslipUpdateManyWithoutReleasedByNestedInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutReleasedByInput, Prisma.PayslipUncheckedCreateWithoutReleasedByInput> | Prisma.PayslipCreateWithoutReleasedByInput[] | Prisma.PayslipUncheckedCreateWithoutReleasedByInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutReleasedByInput | Prisma.PayslipCreateOrConnectWithoutReleasedByInput[]
+  upsert?: Prisma.PayslipUpsertWithWhereUniqueWithoutReleasedByInput | Prisma.PayslipUpsertWithWhereUniqueWithoutReleasedByInput[]
+  createMany?: Prisma.PayslipCreateManyReleasedByInputEnvelope
+  set?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  disconnect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  delete?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  update?: Prisma.PayslipUpdateWithWhereUniqueWithoutReleasedByInput | Prisma.PayslipUpdateWithWhereUniqueWithoutReleasedByInput[]
+  updateMany?: Prisma.PayslipUpdateManyWithWhereWithoutReleasedByInput | Prisma.PayslipUpdateManyWithWhereWithoutReleasedByInput[]
+  deleteMany?: Prisma.PayslipScalarWhereInput | Prisma.PayslipScalarWhereInput[]
+}
+
+export type PayslipUncheckedUpdateManyWithoutExcludedByUserNestedInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutExcludedByUserInput, Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput> | Prisma.PayslipCreateWithoutExcludedByUserInput[] | Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput | Prisma.PayslipCreateOrConnectWithoutExcludedByUserInput[]
+  upsert?: Prisma.PayslipUpsertWithWhereUniqueWithoutExcludedByUserInput | Prisma.PayslipUpsertWithWhereUniqueWithoutExcludedByUserInput[]
+  createMany?: Prisma.PayslipCreateManyExcludedByUserInputEnvelope
+  set?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  disconnect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  delete?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  update?: Prisma.PayslipUpdateWithWhereUniqueWithoutExcludedByUserInput | Prisma.PayslipUpdateWithWhereUniqueWithoutExcludedByUserInput[]
+  updateMany?: Prisma.PayslipUpdateManyWithWhereWithoutExcludedByUserInput | Prisma.PayslipUpdateManyWithWhereWithoutExcludedByUserInput[]
+  deleteMany?: Prisma.PayslipScalarWhereInput | Prisma.PayslipScalarWhereInput[]
+}
+
+export type PayslipUncheckedUpdateManyWithoutReleasedByNestedInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutReleasedByInput, Prisma.PayslipUncheckedCreateWithoutReleasedByInput> | Prisma.PayslipCreateWithoutReleasedByInput[] | Prisma.PayslipUncheckedCreateWithoutReleasedByInput[]
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutReleasedByInput | Prisma.PayslipCreateOrConnectWithoutReleasedByInput[]
+  upsert?: Prisma.PayslipUpsertWithWhereUniqueWithoutReleasedByInput | Prisma.PayslipUpsertWithWhereUniqueWithoutReleasedByInput[]
+  createMany?: Prisma.PayslipCreateManyReleasedByInputEnvelope
+  set?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  disconnect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  delete?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  connect?: Prisma.PayslipWhereUniqueInput | Prisma.PayslipWhereUniqueInput[]
+  update?: Prisma.PayslipUpdateWithWhereUniqueWithoutReleasedByInput | Prisma.PayslipUpdateWithWhereUniqueWithoutReleasedByInput[]
+  updateMany?: Prisma.PayslipUpdateManyWithWhereWithoutReleasedByInput | Prisma.PayslipUpdateManyWithWhereWithoutReleasedByInput[]
+  deleteMany?: Prisma.PayslipScalarWhereInput | Prisma.PayslipScalarWhereInput[]
+}
+
 export type PayslipCreateNestedManyWithoutEmployeeInput = {
   create?: Prisma.XOR<Prisma.PayslipCreateWithoutEmployeeInput, Prisma.PayslipUncheckedCreateWithoutEmployeeInput> | Prisma.PayslipCreateWithoutEmployeeInput[] | Prisma.PayslipUncheckedCreateWithoutEmployeeInput[]
   connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutEmployeeInput | Prisma.PayslipCreateOrConnectWithoutEmployeeInput[]
@@ -1080,6 +1246,22 @@ export type PayslipUpdateOneRequiredWithoutPayrollPaymentNestedInput = {
   upsert?: Prisma.PayslipUpsertWithoutPayrollPaymentInput
   connect?: Prisma.PayslipWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.PayslipUpdateToOneWithWhereWithoutPayrollPaymentInput, Prisma.PayslipUpdateWithoutPayrollPaymentInput>, Prisma.PayslipUncheckedUpdateWithoutPayrollPaymentInput>
+}
+
+export type PayslipCreateNestedOneWithoutGratuitySettlementsInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutGratuitySettlementsInput, Prisma.PayslipUncheckedCreateWithoutGratuitySettlementsInput>
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutGratuitySettlementsInput
+  connect?: Prisma.PayslipWhereUniqueInput
+}
+
+export type PayslipUpdateOneWithoutGratuitySettlementsNestedInput = {
+  create?: Prisma.XOR<Prisma.PayslipCreateWithoutGratuitySettlementsInput, Prisma.PayslipUncheckedCreateWithoutGratuitySettlementsInput>
+  connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutGratuitySettlementsInput
+  upsert?: Prisma.PayslipUpsertWithoutGratuitySettlementsInput
+  disconnect?: Prisma.PayslipWhereInput | boolean
+  delete?: Prisma.PayslipWhereInput | boolean
+  connect?: Prisma.PayslipWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PayslipUpdateToOneWithWhereWithoutGratuitySettlementsInput, Prisma.PayslipUpdateWithoutGratuitySettlementsInput>, Prisma.PayslipUncheckedUpdateWithoutGratuitySettlementsInput>
 }
 
 export type PayslipCreateNestedManyWithoutPayrollPeriodInput = {
@@ -1170,6 +1352,10 @@ export type EnumPayslipRecordStatusFieldUpdateOperationsInput = {
   set?: $Enums.PayslipRecordStatus
 }
 
+export type NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput = {
+  set?: $Enums.PayslipEmailDeliveryStatus | null
+}
+
 export type PayslipCreateNestedOneWithoutLineItemsInput = {
   create?: Prisma.XOR<Prisma.PayslipCreateWithoutLineItemsInput, Prisma.PayslipUncheckedCreateWithoutLineItemsInput>
   connectOrCreate?: Prisma.PayslipCreateOrConnectWithoutLineItemsInput
@@ -1207,8 +1393,9 @@ export type PayslipCreateWithoutOrganizationInput = {
   paymentMethod: string
   snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Date | string | null
-  excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   payRun: Prisma.PayRunCreateNestedOneWithoutPayslipsInput
@@ -1216,6 +1403,9 @@ export type PayslipCreateWithoutOrganizationInput = {
   employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
   lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
 }
 
 export type PayslipUncheckedCreateWithoutOrganizationInput = {
@@ -1246,10 +1436,14 @@ export type PayslipUncheckedCreateWithoutOrganizationInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
 }
 
 export type PayslipCreateOrConnectWithoutOrganizationInput = {
@@ -1310,8 +1504,215 @@ export type PayslipScalarWhereInput = {
   excludedAt?: Prisma.DateTimeNullableFilter<"Payslip"> | Date | string | null
   excludedByUserId?: Prisma.StringNullableFilter<"Payslip"> | string | null
   exclusionReason?: Prisma.StringNullableFilter<"Payslip"> | string | null
+  releasedAt?: Prisma.DateTimeNullableFilter<"Payslip"> | Date | string | null
+  releasedById?: Prisma.StringNullableFilter<"Payslip"> | string | null
+  emailDeliveryStatus?: Prisma.EnumPayslipEmailDeliveryStatusNullableFilter<"Payslip"> | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFilter<"Payslip"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Payslip"> | Date | string
+}
+
+export type PayslipCreateWithoutExcludedByUserInput = {
+  id?: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
+  payRun: Prisma.PayRunCreateNestedOneWithoutPayslipsInput
+  payrollPeriod: Prisma.PayrollPeriodCreateNestedOneWithoutPayslipsInput
+  employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
+  lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
+  payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
+}
+
+export type PayslipUncheckedCreateWithoutExcludedByUserInput = {
+  id?: string
+  organizationId: string
+  payRunId: string
+  payrollPeriodId: string
+  employeeId: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
+  payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
+}
+
+export type PayslipCreateOrConnectWithoutExcludedByUserInput = {
+  where: Prisma.PayslipWhereUniqueInput
+  create: Prisma.XOR<Prisma.PayslipCreateWithoutExcludedByUserInput, Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput>
+}
+
+export type PayslipCreateManyExcludedByUserInputEnvelope = {
+  data: Prisma.PayslipCreateManyExcludedByUserInput | Prisma.PayslipCreateManyExcludedByUserInput[]
+  skipDuplicates?: boolean
+}
+
+export type PayslipCreateWithoutReleasedByInput = {
+  id?: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
+  payRun: Prisma.PayRunCreateNestedOneWithoutPayslipsInput
+  payrollPeriod: Prisma.PayrollPeriodCreateNestedOneWithoutPayslipsInput
+  employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
+  lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
+  payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+}
+
+export type PayslipUncheckedCreateWithoutReleasedByInput = {
+  id?: string
+  organizationId: string
+  payRunId: string
+  payrollPeriodId: string
+  employeeId: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  excludedByUserId?: string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
+  payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
+}
+
+export type PayslipCreateOrConnectWithoutReleasedByInput = {
+  where: Prisma.PayslipWhereUniqueInput
+  create: Prisma.XOR<Prisma.PayslipCreateWithoutReleasedByInput, Prisma.PayslipUncheckedCreateWithoutReleasedByInput>
+}
+
+export type PayslipCreateManyReleasedByInputEnvelope = {
+  data: Prisma.PayslipCreateManyReleasedByInput | Prisma.PayslipCreateManyReleasedByInput[]
+  skipDuplicates?: boolean
+}
+
+export type PayslipUpsertWithWhereUniqueWithoutExcludedByUserInput = {
+  where: Prisma.PayslipWhereUniqueInput
+  update: Prisma.XOR<Prisma.PayslipUpdateWithoutExcludedByUserInput, Prisma.PayslipUncheckedUpdateWithoutExcludedByUserInput>
+  create: Prisma.XOR<Prisma.PayslipCreateWithoutExcludedByUserInput, Prisma.PayslipUncheckedCreateWithoutExcludedByUserInput>
+}
+
+export type PayslipUpdateWithWhereUniqueWithoutExcludedByUserInput = {
+  where: Prisma.PayslipWhereUniqueInput
+  data: Prisma.XOR<Prisma.PayslipUpdateWithoutExcludedByUserInput, Prisma.PayslipUncheckedUpdateWithoutExcludedByUserInput>
+}
+
+export type PayslipUpdateManyWithWhereWithoutExcludedByUserInput = {
+  where: Prisma.PayslipScalarWhereInput
+  data: Prisma.XOR<Prisma.PayslipUpdateManyMutationInput, Prisma.PayslipUncheckedUpdateManyWithoutExcludedByUserInput>
+}
+
+export type PayslipUpsertWithWhereUniqueWithoutReleasedByInput = {
+  where: Prisma.PayslipWhereUniqueInput
+  update: Prisma.XOR<Prisma.PayslipUpdateWithoutReleasedByInput, Prisma.PayslipUncheckedUpdateWithoutReleasedByInput>
+  create: Prisma.XOR<Prisma.PayslipCreateWithoutReleasedByInput, Prisma.PayslipUncheckedCreateWithoutReleasedByInput>
+}
+
+export type PayslipUpdateWithWhereUniqueWithoutReleasedByInput = {
+  where: Prisma.PayslipWhereUniqueInput
+  data: Prisma.XOR<Prisma.PayslipUpdateWithoutReleasedByInput, Prisma.PayslipUncheckedUpdateWithoutReleasedByInput>
+}
+
+export type PayslipUpdateManyWithWhereWithoutReleasedByInput = {
+  where: Prisma.PayslipScalarWhereInput
+  data: Prisma.XOR<Prisma.PayslipUpdateManyMutationInput, Prisma.PayslipUncheckedUpdateManyWithoutReleasedByInput>
 }
 
 export type PayslipCreateWithoutEmployeeInput = {
@@ -1337,8 +1738,9 @@ export type PayslipCreateWithoutEmployeeInput = {
   paymentMethod: string
   snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Date | string | null
-  excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
@@ -1346,6 +1748,9 @@ export type PayslipCreateWithoutEmployeeInput = {
   payrollPeriod: Prisma.PayrollPeriodCreateNestedOneWithoutPayslipsInput
   lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
 }
 
 export type PayslipUncheckedCreateWithoutEmployeeInput = {
@@ -1376,10 +1781,14 @@ export type PayslipUncheckedCreateWithoutEmployeeInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
 }
 
 export type PayslipCreateOrConnectWithoutEmployeeInput = {
@@ -1431,8 +1840,9 @@ export type PayslipCreateWithoutPayrollPaymentInput = {
   paymentMethod: string
   snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Date | string | null
-  excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
@@ -1440,6 +1850,9 @@ export type PayslipCreateWithoutPayrollPaymentInput = {
   payrollPeriod: Prisma.PayrollPeriodCreateNestedOneWithoutPayslipsInput
   employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
   lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
 }
 
 export type PayslipUncheckedCreateWithoutPayrollPaymentInput = {
@@ -1471,9 +1884,13 @@ export type PayslipUncheckedCreateWithoutPayrollPaymentInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
 }
 
 export type PayslipCreateOrConnectWithoutPayrollPaymentInput = {
@@ -1515,8 +1932,9 @@ export type PayslipUpdateWithoutPayrollPaymentInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
@@ -1524,6 +1942,9 @@ export type PayslipUpdateWithoutPayrollPaymentInput = {
   payrollPeriod?: Prisma.PayrollPeriodUpdateOneRequiredWithoutPayslipsNestedInput
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
   lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
 }
 
 export type PayslipUncheckedUpdateWithoutPayrollPaymentInput = {
@@ -1555,9 +1976,181 @@ export type PayslipUncheckedUpdateWithoutPayrollPaymentInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
+}
+
+export type PayslipCreateWithoutGratuitySettlementsInput = {
+  id?: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
+  payRun: Prisma.PayRunCreateNestedOneWithoutPayslipsInput
+  payrollPeriod: Prisma.PayrollPeriodCreateNestedOneWithoutPayslipsInput
+  employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
+  lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
+  payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
+}
+
+export type PayslipUncheckedCreateWithoutGratuitySettlementsInput = {
+  id?: string
+  organizationId: string
+  payRunId: string
+  payrollPeriodId: string
+  employeeId: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  excludedByUserId?: string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
+  payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+}
+
+export type PayslipCreateOrConnectWithoutGratuitySettlementsInput = {
+  where: Prisma.PayslipWhereUniqueInput
+  create: Prisma.XOR<Prisma.PayslipCreateWithoutGratuitySettlementsInput, Prisma.PayslipUncheckedCreateWithoutGratuitySettlementsInput>
+}
+
+export type PayslipUpsertWithoutGratuitySettlementsInput = {
+  update: Prisma.XOR<Prisma.PayslipUpdateWithoutGratuitySettlementsInput, Prisma.PayslipUncheckedUpdateWithoutGratuitySettlementsInput>
+  create: Prisma.XOR<Prisma.PayslipCreateWithoutGratuitySettlementsInput, Prisma.PayslipUncheckedCreateWithoutGratuitySettlementsInput>
+  where?: Prisma.PayslipWhereInput
+}
+
+export type PayslipUpdateToOneWithWhereWithoutGratuitySettlementsInput = {
+  where?: Prisma.PayslipWhereInput
+  data: Prisma.XOR<Prisma.PayslipUpdateWithoutGratuitySettlementsInput, Prisma.PayslipUncheckedUpdateWithoutGratuitySettlementsInput>
+}
+
+export type PayslipUpdateWithoutGratuitySettlementsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
+  payRun?: Prisma.PayRunUpdateOneRequiredWithoutPayslipsNestedInput
+  payrollPeriod?: Prisma.PayrollPeriodUpdateOneRequiredWithoutPayslipsNestedInput
+  employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
+  lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
+  payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
+}
+
+export type PayslipUncheckedUpdateWithoutGratuitySettlementsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  payRunId?: Prisma.StringFieldUpdateOperationsInput | string
+  payrollPeriodId?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
+  payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
 }
 
 export type PayslipCreateWithoutPayrollPeriodInput = {
@@ -1583,8 +2176,9 @@ export type PayslipCreateWithoutPayrollPeriodInput = {
   paymentMethod: string
   snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Date | string | null
-  excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
@@ -1592,6 +2186,9 @@ export type PayslipCreateWithoutPayrollPeriodInput = {
   employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
   lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
 }
 
 export type PayslipUncheckedCreateWithoutPayrollPeriodInput = {
@@ -1622,10 +2219,14 @@ export type PayslipUncheckedCreateWithoutPayrollPeriodInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
 }
 
 export type PayslipCreateOrConnectWithoutPayrollPeriodInput = {
@@ -1677,8 +2278,9 @@ export type PayslipCreateWithoutPayRunInput = {
   paymentMethod: string
   snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Date | string | null
-  excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
@@ -1686,6 +2288,9 @@ export type PayslipCreateWithoutPayRunInput = {
   employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
   lineItems?: Prisma.PayrollLineItemCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
 }
 
 export type PayslipUncheckedCreateWithoutPayRunInput = {
@@ -1716,10 +2321,14 @@ export type PayslipUncheckedCreateWithoutPayRunInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedCreateNestedManyWithoutPayslipInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
 }
 
 export type PayslipCreateOrConnectWithoutPayRunInput = {
@@ -1771,8 +2380,9 @@ export type PayslipCreateWithoutLineItemsInput = {
   paymentMethod: string
   snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Date | string | null
-  excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   organization: Prisma.OrganizationCreateNestedOneWithoutPayslipsInput
@@ -1780,6 +2390,9 @@ export type PayslipCreateWithoutLineItemsInput = {
   payrollPeriod: Prisma.PayrollPeriodCreateNestedOneWithoutPayslipsInput
   employee: Prisma.EmployeeCreateNestedOneWithoutPayslipsInput
   payrollPayment?: Prisma.PayrollPaymentCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementCreateNestedManyWithoutPayslipInput
+  excludedByUser?: Prisma.UserCreateNestedOneWithoutExcludedByUserPayslipsInput
+  releasedBy?: Prisma.UserCreateNestedOneWithoutReleasedByPayslipsInput
 }
 
 export type PayslipUncheckedCreateWithoutLineItemsInput = {
@@ -1811,9 +2424,13 @@ export type PayslipUncheckedCreateWithoutLineItemsInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
   payrollPayment?: Prisma.PayrollPaymentUncheckedCreateNestedOneWithoutPayslipInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedCreateNestedManyWithoutPayslipInput
 }
 
 export type PayslipCreateOrConnectWithoutLineItemsInput = {
@@ -1855,8 +2472,9 @@ export type PayslipUpdateWithoutLineItemsInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
@@ -1864,6 +2482,9 @@ export type PayslipUpdateWithoutLineItemsInput = {
   payrollPeriod?: Prisma.PayrollPeriodUpdateOneRequiredWithoutPayslipsNestedInput
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
   payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
 }
 
 export type PayslipUncheckedUpdateWithoutLineItemsInput = {
@@ -1895,9 +2516,13 @@ export type PayslipUncheckedUpdateWithoutLineItemsInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
 }
 
 export type PayslipCreateManyOrganizationInput = {
@@ -1928,6 +2553,9 @@ export type PayslipCreateManyOrganizationInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1955,8 +2583,9 @@ export type PayslipUpdateWithoutOrganizationInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payRun?: Prisma.PayRunUpdateOneRequiredWithoutPayslipsNestedInput
@@ -1964,6 +2593,9 @@ export type PayslipUpdateWithoutOrganizationInput = {
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
   lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
 }
 
 export type PayslipUncheckedUpdateWithoutOrganizationInput = {
@@ -1994,10 +2626,14 @@ export type PayslipUncheckedUpdateWithoutOrganizationInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
 }
 
 export type PayslipUncheckedUpdateManyWithoutOrganizationInput = {
@@ -2028,6 +2664,301 @@ export type PayslipUncheckedUpdateManyWithoutOrganizationInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type PayslipCreateManyExcludedByUserInput = {
+  id?: string
+  organizationId: string
+  payRunId: string
+  payrollPeriodId: string
+  employeeId: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type PayslipCreateManyReleasedByInput = {
+  id?: string
+  organizationId: string
+  payRunId: string
+  payrollPeriodId: string
+  employeeId: string
+  status?: $Enums.PayslipRecordStatus
+  currency: string
+  grossPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions: runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay: runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings: runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber: string
+  employeeName: string
+  nisNumber?: string | null
+  birNumber?: string | null
+  jobTitle?: string | null
+  departmentName?: string | null
+  payFrequency: string
+  paymentMethod: string
+  snapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Date | string | null
+  excludedByUserId?: string | null
+  exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type PayslipUpdateWithoutExcludedByUserInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
+  payRun?: Prisma.PayRunUpdateOneRequiredWithoutPayslipsNestedInput
+  payrollPeriod?: Prisma.PayrollPeriodUpdateOneRequiredWithoutPayslipsNestedInput
+  employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
+  lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
+  payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
+}
+
+export type PayslipUncheckedUpdateWithoutExcludedByUserInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  payRunId?: Prisma.StringFieldUpdateOperationsInput | string
+  payrollPeriodId?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
+  payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
+}
+
+export type PayslipUncheckedUpdateManyWithoutExcludedByUserInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  payRunId?: Prisma.StringFieldUpdateOperationsInput | string
+  payrollPeriodId?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type PayslipUpdateWithoutReleasedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
+  payRun?: Prisma.PayRunUpdateOneRequiredWithoutPayslipsNestedInput
+  payrollPeriod?: Prisma.PayrollPeriodUpdateOneRequiredWithoutPayslipsNestedInput
+  employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
+  lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
+  payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+}
+
+export type PayslipUncheckedUpdateWithoutReleasedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  payRunId?: Prisma.StringFieldUpdateOperationsInput | string
+  payrollPeriodId?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
+  payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
+}
+
+export type PayslipUncheckedUpdateManyWithoutReleasedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  payRunId?: Prisma.StringFieldUpdateOperationsInput | string
+  payrollPeriodId?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeId?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumPayslipRecordStatusFieldUpdateOperationsInput | $Enums.PayslipRecordStatus
+  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  grossPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalDeductions?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  netPay?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  payeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  nisEmployeeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  healthSurchargeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  allowancesTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  monthlyTaxableEarnings?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  employeeNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  employeeName?: Prisma.StringFieldUpdateOperationsInput | string
+  nisNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  birNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  jobTitle?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  departmentName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payFrequency?: Prisma.StringFieldUpdateOperationsInput | string
+  paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
+  snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2060,6 +2991,9 @@ export type PayslipCreateManyEmployeeInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2087,8 +3021,9 @@ export type PayslipUpdateWithoutEmployeeInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
@@ -2096,6 +3031,9 @@ export type PayslipUpdateWithoutEmployeeInput = {
   payrollPeriod?: Prisma.PayrollPeriodUpdateOneRequiredWithoutPayslipsNestedInput
   lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
 }
 
 export type PayslipUncheckedUpdateWithoutEmployeeInput = {
@@ -2126,10 +3064,14 @@ export type PayslipUncheckedUpdateWithoutEmployeeInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
 }
 
 export type PayslipUncheckedUpdateManyWithoutEmployeeInput = {
@@ -2160,6 +3102,9 @@ export type PayslipUncheckedUpdateManyWithoutEmployeeInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2192,6 +3137,9 @@ export type PayslipCreateManyPayrollPeriodInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2219,8 +3167,9 @@ export type PayslipUpdateWithoutPayrollPeriodInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
@@ -2228,6 +3177,9 @@ export type PayslipUpdateWithoutPayrollPeriodInput = {
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
   lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
 }
 
 export type PayslipUncheckedUpdateWithoutPayrollPeriodInput = {
@@ -2258,10 +3210,14 @@ export type PayslipUncheckedUpdateWithoutPayrollPeriodInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
 }
 
 export type PayslipUncheckedUpdateManyWithoutPayrollPeriodInput = {
@@ -2292,6 +3248,9 @@ export type PayslipUncheckedUpdateManyWithoutPayrollPeriodInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2324,6 +3283,9 @@ export type PayslipCreateManyPayRunInput = {
   excludedAt?: Date | string | null
   excludedByUserId?: string | null
   exclusionReason?: string | null
+  releasedAt?: Date | string | null
+  releasedById?: string | null
+  emailDeliveryStatus?: $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2351,8 +3313,9 @@ export type PayslipUpdateWithoutPayRunInput = {
   paymentMethod?: Prisma.StringFieldUpdateOperationsInput | string
   snapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   organization?: Prisma.OrganizationUpdateOneRequiredWithoutPayslipsNestedInput
@@ -2360,6 +3323,9 @@ export type PayslipUpdateWithoutPayRunInput = {
   employee?: Prisma.EmployeeUpdateOneRequiredWithoutPayslipsNestedInput
   lineItems?: Prisma.PayrollLineItemUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUpdateManyWithoutPayslipNestedInput
+  excludedByUser?: Prisma.UserUpdateOneWithoutExcludedByUserPayslipsNestedInput
+  releasedBy?: Prisma.UserUpdateOneWithoutReleasedByPayslipsNestedInput
 }
 
 export type PayslipUncheckedUpdateWithoutPayRunInput = {
@@ -2390,10 +3356,14 @@ export type PayslipUncheckedUpdateWithoutPayRunInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lineItems?: Prisma.PayrollLineItemUncheckedUpdateManyWithoutPayslipNestedInput
   payrollPayment?: Prisma.PayrollPaymentUncheckedUpdateOneWithoutPayslipNestedInput
+  gratuitySettlements?: Prisma.EmployeeGratuitySettlementUncheckedUpdateManyWithoutPayslipNestedInput
 }
 
 export type PayslipUncheckedUpdateManyWithoutPayRunInput = {
@@ -2424,6 +3394,9 @@ export type PayslipUncheckedUpdateManyWithoutPayRunInput = {
   excludedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   excludedByUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   exclusionReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  releasedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  releasedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  emailDeliveryStatus?: Prisma.NullableEnumPayslipEmailDeliveryStatusFieldUpdateOperationsInput | $Enums.PayslipEmailDeliveryStatus | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2435,10 +3408,12 @@ export type PayslipUncheckedUpdateManyWithoutPayRunInput = {
 
 export type PayslipCountOutputType = {
   lineItems: number
+  gratuitySettlements: number
 }
 
 export type PayslipCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   lineItems?: boolean | PayslipCountOutputTypeCountLineItemsArgs
+  gratuitySettlements?: boolean | PayslipCountOutputTypeCountGratuitySettlementsArgs
 }
 
 /**
@@ -2456,6 +3431,13 @@ export type PayslipCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Exte
  */
 export type PayslipCountOutputTypeCountLineItemsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.PayrollLineItemWhereInput
+}
+
+/**
+ * PayslipCountOutputType without action
+ */
+export type PayslipCountOutputTypeCountGratuitySettlementsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.EmployeeGratuitySettlementWhereInput
 }
 
 
@@ -2488,6 +3470,9 @@ export type PayslipSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   excludedAt?: boolean
   excludedByUserId?: boolean
   exclusionReason?: boolean
+  releasedAt?: boolean
+  releasedById?: boolean
+  emailDeliveryStatus?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
@@ -2496,6 +3481,9 @@ export type PayslipSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
   lineItems?: boolean | Prisma.Payslip$lineItemsArgs<ExtArgs>
   payrollPayment?: boolean | Prisma.Payslip$payrollPaymentArgs<ExtArgs>
+  gratuitySettlements?: boolean | Prisma.Payslip$gratuitySettlementsArgs<ExtArgs>
+  excludedByUser?: boolean | Prisma.Payslip$excludedByUserArgs<ExtArgs>
+  releasedBy?: boolean | Prisma.Payslip$releasedByArgs<ExtArgs>
   _count?: boolean | Prisma.PayslipCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["payslip"]>
 
@@ -2528,12 +3516,17 @@ export type PayslipSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   excludedAt?: boolean
   excludedByUserId?: boolean
   exclusionReason?: boolean
+  releasedAt?: boolean
+  releasedById?: boolean
+  emailDeliveryStatus?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   payRun?: boolean | Prisma.PayRunDefaultArgs<ExtArgs>
   payrollPeriod?: boolean | Prisma.PayrollPeriodDefaultArgs<ExtArgs>
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  excludedByUser?: boolean | Prisma.Payslip$excludedByUserArgs<ExtArgs>
+  releasedBy?: boolean | Prisma.Payslip$releasedByArgs<ExtArgs>
 }, ExtArgs["result"]["payslip"]>
 
 export type PayslipSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -2565,12 +3558,17 @@ export type PayslipSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   excludedAt?: boolean
   excludedByUserId?: boolean
   exclusionReason?: boolean
+  releasedAt?: boolean
+  releasedById?: boolean
+  emailDeliveryStatus?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   payRun?: boolean | Prisma.PayRunDefaultArgs<ExtArgs>
   payrollPeriod?: boolean | Prisma.PayrollPeriodDefaultArgs<ExtArgs>
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  excludedByUser?: boolean | Prisma.Payslip$excludedByUserArgs<ExtArgs>
+  releasedBy?: boolean | Prisma.Payslip$releasedByArgs<ExtArgs>
 }, ExtArgs["result"]["payslip"]>
 
 export type PayslipSelectScalar = {
@@ -2602,11 +3600,14 @@ export type PayslipSelectScalar = {
   excludedAt?: boolean
   excludedByUserId?: boolean
   exclusionReason?: boolean
+  releasedAt?: boolean
+  releasedById?: boolean
+  emailDeliveryStatus?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type PayslipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "payRunId" | "payrollPeriodId" | "employeeId" | "status" | "currency" | "grossPay" | "totalDeductions" | "netPay" | "payeAmount" | "nisEmployeeAmount" | "healthSurchargeAmount" | "baseSalary" | "allowancesTotal" | "monthlyTaxableEarnings" | "employeeNumber" | "employeeName" | "nisNumber" | "birNumber" | "jobTitle" | "departmentName" | "payFrequency" | "paymentMethod" | "snapshot" | "excludedAt" | "excludedByUserId" | "exclusionReason" | "createdAt" | "updatedAt", ExtArgs["result"]["payslip"]>
+export type PayslipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "payRunId" | "payrollPeriodId" | "employeeId" | "status" | "currency" | "grossPay" | "totalDeductions" | "netPay" | "payeAmount" | "nisEmployeeAmount" | "healthSurchargeAmount" | "baseSalary" | "allowancesTotal" | "monthlyTaxableEarnings" | "employeeNumber" | "employeeName" | "nisNumber" | "birNumber" | "jobTitle" | "departmentName" | "payFrequency" | "paymentMethod" | "snapshot" | "excludedAt" | "excludedByUserId" | "exclusionReason" | "releasedAt" | "releasedById" | "emailDeliveryStatus" | "createdAt" | "updatedAt", ExtArgs["result"]["payslip"]>
 export type PayslipInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   payRun?: boolean | Prisma.PayRunDefaultArgs<ExtArgs>
@@ -2614,6 +3615,9 @@ export type PayslipInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
   lineItems?: boolean | Prisma.Payslip$lineItemsArgs<ExtArgs>
   payrollPayment?: boolean | Prisma.Payslip$payrollPaymentArgs<ExtArgs>
+  gratuitySettlements?: boolean | Prisma.Payslip$gratuitySettlementsArgs<ExtArgs>
+  excludedByUser?: boolean | Prisma.Payslip$excludedByUserArgs<ExtArgs>
+  releasedBy?: boolean | Prisma.Payslip$releasedByArgs<ExtArgs>
   _count?: boolean | Prisma.PayslipCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type PayslipIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2621,12 +3625,16 @@ export type PayslipIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   payRun?: boolean | Prisma.PayRunDefaultArgs<ExtArgs>
   payrollPeriod?: boolean | Prisma.PayrollPeriodDefaultArgs<ExtArgs>
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  excludedByUser?: boolean | Prisma.Payslip$excludedByUserArgs<ExtArgs>
+  releasedBy?: boolean | Prisma.Payslip$releasedByArgs<ExtArgs>
 }
 export type PayslipIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   payRun?: boolean | Prisma.PayRunDefaultArgs<ExtArgs>
   payrollPeriod?: boolean | Prisma.PayrollPeriodDefaultArgs<ExtArgs>
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
+  excludedByUser?: boolean | Prisma.Payslip$excludedByUserArgs<ExtArgs>
+  releasedBy?: boolean | Prisma.Payslip$releasedByArgs<ExtArgs>
 }
 
 export type $PayslipPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2638,6 +3646,9 @@ export type $PayslipPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     employee: Prisma.$EmployeePayload<ExtArgs>
     lineItems: Prisma.$PayrollLineItemPayload<ExtArgs>[]
     payrollPayment: Prisma.$PayrollPaymentPayload<ExtArgs> | null
+    gratuitySettlements: Prisma.$EmployeeGratuitySettlementPayload<ExtArgs>[]
+    excludedByUser: Prisma.$UserPayload<ExtArgs> | null
+    releasedBy: Prisma.$UserPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2677,6 +3688,15 @@ export type $PayslipPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     excludedAt: Date | null
     excludedByUserId: string | null
     exclusionReason: string | null
+    /**
+     * Set when payroll releases the posted slip for employee self-service + email.
+     */
+    releasedAt: Date | null
+    releasedById: string | null
+    /**
+     * Null until release; then PENDING/SENT/FAILED/SKIPPED for email delivery.
+     */
+    emailDeliveryStatus: $Enums.PayslipEmailDeliveryStatus | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["payslip"]>
@@ -3079,6 +4099,9 @@ export interface Prisma__PayslipClient<T, Null = never, ExtArgs extends runtime.
   employee<T extends Prisma.EmployeeDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.EmployeeDefaultArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   lineItems<T extends Prisma.Payslip$lineItemsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Payslip$lineItemsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PayrollLineItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   payrollPayment<T extends Prisma.Payslip$payrollPaymentArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Payslip$payrollPaymentArgs<ExtArgs>>): Prisma.Prisma__PayrollPaymentClient<runtime.Types.Result.GetResult<Prisma.$PayrollPaymentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  gratuitySettlements<T extends Prisma.Payslip$gratuitySettlementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Payslip$gratuitySettlementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EmployeeGratuitySettlementPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  excludedByUser<T extends Prisma.Payslip$excludedByUserArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Payslip$excludedByUserArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  releasedBy<T extends Prisma.Payslip$releasedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Payslip$releasedByArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3136,6 +4159,9 @@ export interface PayslipFieldRefs {
   readonly excludedAt: Prisma.FieldRef<"Payslip", 'DateTime'>
   readonly excludedByUserId: Prisma.FieldRef<"Payslip", 'String'>
   readonly exclusionReason: Prisma.FieldRef<"Payslip", 'String'>
+  readonly releasedAt: Prisma.FieldRef<"Payslip", 'DateTime'>
+  readonly releasedById: Prisma.FieldRef<"Payslip", 'String'>
+  readonly emailDeliveryStatus: Prisma.FieldRef<"Payslip", 'PayslipEmailDeliveryStatus'>
   readonly createdAt: Prisma.FieldRef<"Payslip", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Payslip", 'DateTime'>
 }
@@ -3579,6 +4605,68 @@ export type Payslip$payrollPaymentArgs<ExtArgs extends runtime.Types.Extensions.
    */
   include?: Prisma.PayrollPaymentInclude<ExtArgs> | null
   where?: Prisma.PayrollPaymentWhereInput
+}
+
+/**
+ * Payslip.gratuitySettlements
+ */
+export type Payslip$gratuitySettlementsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the EmployeeGratuitySettlement
+   */
+  select?: Prisma.EmployeeGratuitySettlementSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the EmployeeGratuitySettlement
+   */
+  omit?: Prisma.EmployeeGratuitySettlementOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.EmployeeGratuitySettlementInclude<ExtArgs> | null
+  where?: Prisma.EmployeeGratuitySettlementWhereInput
+  orderBy?: Prisma.EmployeeGratuitySettlementOrderByWithRelationInput | Prisma.EmployeeGratuitySettlementOrderByWithRelationInput[]
+  cursor?: Prisma.EmployeeGratuitySettlementWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.EmployeeGratuitySettlementScalarFieldEnum | Prisma.EmployeeGratuitySettlementScalarFieldEnum[]
+}
+
+/**
+ * Payslip.excludedByUser
+ */
+export type Payslip$excludedByUserArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the User
+   */
+  select?: Prisma.UserSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the User
+   */
+  omit?: Prisma.UserOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserInclude<ExtArgs> | null
+  where?: Prisma.UserWhereInput
+}
+
+/**
+ * Payslip.releasedBy
+ */
+export type Payslip$releasedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the User
+   */
+  select?: Prisma.UserSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the User
+   */
+  omit?: Prisma.UserOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserInclude<ExtArgs> | null
+  where?: Prisma.UserWhereInput
 }
 
 /**

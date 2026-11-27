@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 
-import { PayrollReadinessDirectory } from "@/src/modules/payroll/components/payroll-readiness-directory";
+import {
+  PayrollReadinessDirectory,
+  type PayrollReadinessView,
+} from "@/src/modules/payroll/components/payroll-readiness-directory";
 import { getPayrollReadiness } from "@/src/modules/payroll/data/get-payroll-readiness";
 import { requirePayrollViewAccess } from "@/src/modules/payroll/data/require-payroll-access";
+import { parsePayRunPayeeGroup } from "@/src/modules/payroll/lib/pay-run-payee-group";
 
 export const metadata: Metadata = {
   title: "Payroll",
@@ -10,13 +14,39 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default async function PayrollPage() {
-  const capabilities = await requirePayrollViewAccess();
-  const data = await getPayrollReadiness();
+type SearchParams = Promise<{
+  payeeGroup?: string;
+  view?: string;
+}>;
+
+function parseReadinessView(value: string | undefined): PayrollReadinessView {
+  if (value === "ready" || value === "blocked") {
+    return value;
+  }
+  return "all";
+}
+
+export default async function PayrollPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
+  const params = await searchParams;
+  const payeeGroup = parsePayRunPayeeGroup(params.payeeGroup);
+  const view = parseReadinessView(params.view);
+
+  const [capabilities, data] = await Promise.all([
+    requirePayrollViewAccess(),
+    getPayrollReadiness({
+      ...(payeeGroup ? { workforceCategories: [payeeGroup] } : {}),
+    }),
+  ]);
 
   return (
     <PayrollReadinessDirectory
       data={data}
+      payeeGroup={payeeGroup}
+      view={view}
       canManage={capabilities.canAny("payroll.setup", "payroll.manage")}
     />
   );

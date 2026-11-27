@@ -4,8 +4,10 @@ import { unlink } from "node:fs/promises";
 import { revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
+import { getSessionOrganizationId } from "@/src/modules/auth/lib/organization-scope";
 import { getAuditRequestMetadata } from "@/src/lib/audit-request-metadata";
 import { deleteNotificationsForUsers } from "@/src/modules/admin/lib/delete-user-notifications";
+import { releaseEmployeeAssets } from "@/src/modules/assets/lib/release-employee-assets";
 import {
   DEFAULT_ADMINISTRATOR_EMAIL,
   mergeProtectedUserIds,
@@ -17,6 +19,8 @@ import {
 import { resolveLeaveAttachmentAbsolutePath } from "@/src/modules/hr/lib/store-leave-attachment";
 import { resolveCorrespondenceAttachmentAbsolutePath } from "@/src/modules/hr/lib/store-correspondence-attachment";
 import { resolveEmployeeFileAttachmentAbsolutePath } from "@/src/modules/hr/lib/store-employee-file-attachment";
+import { deleteEmployeePayrollHistory } from "@/src/modules/payroll/lib/delete-employee-payroll-history";
+import { deletePayRunDependents } from "@/src/modules/payroll/lib/delete-pay-run-dependents";
 import { resolveAchExportAbsolutePath } from "@/src/modules/payroll/services/ach-payment-batch";
 
 export type ClearDemoDataFormState = {
@@ -67,14 +71,10 @@ async function requireSystemAdminActor(): Promise<
 }
 
 async function resolveOrganizationId(): Promise<string | null> {
-  const organization = await prisma.organization.findFirst({
-    orderBy: {
-      createdAt: "asc",
-    },
-    select: {
-      id: true,
-    },
-  });
+  const __sessionOrganizationId = await getSessionOrganizationId();
+  const organization = __sessionOrganizationId
+    ? { id: __sessionOrganizationId }
+    : null;
 
   return organization?.id ?? null;
 }
@@ -218,7 +218,7 @@ export async function clearPayRuns(
         });
 
         // ACH batch details Restrict payment allocations — remove batches first
-        // so pay-run cascade can delete payments/allocations cleanly.
+        // so payments/allocations can be deleted cleanly.
         const achBatches = await transaction.achPaymentBatch.findMany({
           where: { organizationId, fileStorageKey: { not: null } },
           select: { fileStorageKey: true },
@@ -236,8 +236,12 @@ export async function clearPayRuns(
           data: { sourcePayRunId: null },
         });
 
+        await deletePayRunDependents(transaction, { organizationId });
         const deletedPayRuns = await transaction.payRun.deleteMany({
           where: { organizationId },
+        });
+        await transaction.payslip.deleteMany({
+          where: { payrollPeriod: { organizationId } },
         });
         const deletedPeriods = await transaction.payrollPeriod.deleteMany({
           where: { organizationId },
@@ -340,8 +344,9 @@ export async function clearPayRuns(
  *
  * Deletes: employees and dependent HR/payroll/leave data (contracts, salaries,
  * payroll profiles/bank accounts, pay runs/periods/payslips, leave requests/
- * balances/attachments, assignments, appraisals), plus non-protected user
- * accounts.
+ * balances/attachments, assignments, appraisals, asset assignments), plus
+ * non-protected user accounts. Assets held by cleared employees are returned
+ * to AVAILABLE; the asset register itself is preserved.
  *
  * Preserves: the acting system administrator, the default administrator
  * (admin@q-nxus.local), and any other users with an active
@@ -469,12 +474,18 @@ export async function clearEmployeesAndUsers(
           where: { organizationId },
         });
 
+        let assetRelease = { assetsReturned: 0, assignmentsDeleted: 0 };
+
         await transaction.payRun.updateMany({
           where: { organizationId },
           data: { sourcePayRunId: null },
         });
+        await deletePayRunDependents(transaction, { organizationId });
         const deletedPayRuns = await transaction.payRun.deleteMany({
           where: { organizationId },
+        });
+        await transaction.payslip.deleteMany({
+          where: { payrollPeriod: { organizationId } },
         });
         const deletedPeriods = await transaction.payrollPeriod.deleteMany({
           where: { organizationId },
@@ -484,6 +495,10 @@ export async function clearEmployeesAndUsers(
           await transaction.payrollProfile.deleteMany({
             where: { employeeId: { in: employeeIds } },
           });
+
+          // Payroll/tax/gratuity/bank history Restricts employee and contract
+          // deletion — clear it before contracts and employees.
+          await deleteEmployeePayrollHistory(transaction, employeeIds);
 
           // Leave requests reference contracts with Restrict — delete first.
           await transaction.leaveRequest.deleteMany({
@@ -513,6 +528,10 @@ export async function clearEmployeesAndUsers(
           await transaction.employmentContract.deleteMany({
             where: { employeeId: { in: employeeIds } },
           });
+
+          // Asset assignments Restrict employee deletion — return held assets
+          // and remove the employees' assignment history first.
+          assetRelease = await releaseEmployeeAssets(transaction, employeeIds);
 
           await transaction.user.updateMany({
             where: {
@@ -579,6 +598,8 @@ export async function clearEmployeesAndUsers(
               leaveAttachmentFilesQueued: attachments.length,
               correspondenceAttachmentFilesQueued:
                 correspondenceAttachments.length,
+              assetsReturned: assetRelease.assetsReturned,
+              assetAssignmentsDeleted: assetRelease.assignmentsDeleted,
             },
             ipAddress,
             userAgent,
@@ -611,6 +632,7 @@ export async function clearEmployeesAndUsers(
     await bestEffortDeleteAchFiles(result.achStorageKeys);
 
     revalidateDemoDataPaths();
+    revalidatePath("/assets");
 
     return {
       status: "success",

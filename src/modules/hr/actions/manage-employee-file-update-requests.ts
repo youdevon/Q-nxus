@@ -1,11 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { prisma } from "@/lib/prisma";
 import { getAuditRequestMetadata } from "@/src/lib/audit-request-metadata";
 import { requireActor } from "@/src/modules/auth/data/get-user-capabilities";
 import { requireAuthenticatedCapabilities } from "@/src/modules/hr/data/require-people-access";
+import { applyApprovedFileUpdateRequest } from "@/src/modules/hr/lib/apply-file-update-request";
 import { createSystemNotification } from "@/src/modules/notifications/services/create-system-notification";
 
 export type FileUpdateRequestActionState = {
@@ -219,14 +220,16 @@ export async function submitEmployeeFileUpdateRequest(
   let storedFileId: string | null = null;
 
   if (file instanceof File && file.size > 0) {
-    const { storeUploadedFile, resolveStoredFileAbsolutePath } = await import(
-      "@/src/lib/stored-file"
-    );
+    const {
+      employeeStorageFolderLabel,
+      storeUploadedFile,
+      resolveStoredFileAbsolutePath,
+    } = await import("@/src/lib/stored-file");
     const { createStoredFileRecord } = await import(
       "@/src/modules/hr/lib/create-stored-file-record"
     );
 
-    storageKey = `employee-file/${employee.id}/file-requests/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80)}`;
+    storageKey = `employee-file/${employeeStorageFolderLabel(employee)}/file-requests/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80)}`;
     const stored = await storeUploadedFile({
       storageKey,
       file,
@@ -314,7 +317,19 @@ export async function resolveQualificationUpdateRequest(
 
   const existing = await prisma.employeeFileUpdateRequest.findFirst({
     where: { id: requestId, employeeId },
-    select: { id: true, status: true, title: true },
+    select: {
+      id: true,
+      status: true,
+      title: true,
+      note: true,
+      requestType: true,
+      fileName: true,
+      storageKey: true,
+      mimeType: true,
+      fileSize: true,
+      organizationId: true,
+      employeeId: true,
+    },
   });
 
   if (!existing) {
@@ -327,35 +342,69 @@ export async function resolveQualificationUpdateRequest(
 
   const metadata = await getAuditRequestMetadata(formData);
 
-  await prisma.$transaction(async (transaction) => {
-    await transaction.employeeFileUpdateRequest.update({
-      where: { id: requestId },
-      data: {
-        status: "RESOLVED",
-        resolvedAt: new Date(),
-        resolvedByUserId: actor.actor.userId,
-      },
-    });
+  let applied = false;
 
-    await transaction.auditEvent.create({
-      data: {
-        userId: actor.actor.userId,
-        moduleKey: "hr",
-        action: "UPDATE",
-        entityType: "EmployeeFileUpdateRequest",
-        entityId: requestId,
-        description: `Resolved qualification update request “${existing.title}”.`,
-        newValues: { status: "RESOLVED" },
-        ipAddress: metadata.ipAddress,
-        userAgent: metadata.userAgent,
-        clientHostName: metadata.clientHostName,
-      },
+  try {
+    await prisma.$transaction(async (transaction) => {
+      const result = await applyApprovedFileUpdateRequest(transaction, {
+        organizationId: existing.organizationId,
+        employeeId: existing.employeeId,
+        requestType: existing.requestType,
+        title: existing.title,
+        note: existing.note,
+        fileName: existing.fileName,
+        storageKey: existing.storageKey,
+        mimeType: existing.mimeType,
+        fileSize: existing.fileSize,
+      });
+      applied = result.applied;
+
+      await transaction.employeeFileUpdateRequest.update({
+        where: { id: requestId },
+        data: {
+          status: "RESOLVED",
+          resolvedAt: new Date(),
+          resolvedByUserId: actor.actor.userId,
+        },
+      });
+
+      await transaction.auditEvent.create({
+        data: {
+          userId: actor.actor.userId,
+          moduleKey: "hr",
+          action: "UPDATE",
+          entityType: "EmployeeFileUpdateRequest",
+          entityId: requestId,
+          description: applied
+            ? `Approved file update “${existing.title}” and added it to the employee file.`
+            : `Resolved file update request “${existing.title}”.`,
+          newValues: { status: "RESOLVED", applied },
+          ipAddress: metadata.ipAddress,
+          userAgent: metadata.userAgent,
+          clientHostName: metadata.clientHostName,
+        },
+      });
     });
-  });
+  } catch (error) {
+    return {
+      status: "error",
+      message:
+        error instanceof Error
+          ? error.message
+          : "Unable to approve this upload.",
+    };
+  }
 
   revalidatePath(`/people/employees/${employeeId}/documents`);
+  revalidatePath(`/people/employees/${employeeId}`);
   revalidatePath("/me/documents");
   revalidatePath("/me/qualifications");
+  refresh();
 
-  return { status: "success", message: "Request marked resolved." };
+  return {
+    status: "success",
+    message: applied
+      ? "Upload approved and added to the employee file."
+      : "Request marked resolved.",
+  };
 }

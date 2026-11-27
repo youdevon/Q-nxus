@@ -1,5 +1,6 @@
+import { NextResponse } from "next/server";
+
 import { getUserCapabilities } from "@/src/modules/auth/data/get-user-capabilities";
-import { getStoredPayslip } from "@/src/modules/payroll/data/get-stored-payslip";import { renderPayslipsPdf } from "@/src/modules/payroll/lib/payslip-pdf";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +9,10 @@ type RouteContext = {
   params: Promise<{ id: string; payslipId: string }>;
 };
 
+/**
+ * PDF download uses the same Letter print layout as the print screen
+ * (`PayslipDocument`). Browser Print → Save as PDF keeps layout and color identical.
+ */
 export async function GET(_request: Request, { params }: RouteContext) {
   const capabilities = await getUserCapabilities();
   if (
@@ -18,27 +23,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
   }
 
   const { id, payslipId } = await params;
-  const result = await getStoredPayslip(payslipId);
-
-  if (!result || result.payRunId !== id) {
-    return new Response("Payslip not found", { status: 404 });
-  }
-
-  const pdf = await renderPayslipsPdf([
-    {
-      payslip: result.payslip,
-      meta: result.meta,
-      ytd: result.ytd,
-      isOfficial: result.isPosted,
-    },
-  ]);
-
-  const fileName = `${result.runNumber}-${result.payslip.employee.employeeNumber}-payslip.pdf`;
-
-  return new Response(new Uint8Array(pdf), {
-    headers: {
-      "content-type": "application/pdf",
-      "content-disposition": `attachment; filename="${fileName}"`,
-    },
-  });
+  return NextResponse.redirect(
+    new URL(`/payroll/runs/${id}/payslips/${payslipId}/print`, _request.url),
+  );
 }

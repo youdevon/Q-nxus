@@ -1,7 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { FilePenLine, FileSignature, RefreshCw } from "lucide-react";
+import {
+  CircleStop,
+  FilePenLine,
+  FileSignature,
+  Pencil,
+  RefreshCw,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { activeStateBadgeVariant } from "@/src/config/ui-colors";
@@ -10,16 +16,30 @@ import { PageHeader } from "@/src/components/layout/page-header";
 import { MePageHeader } from "@/src/modules/hr/components/me-page-header";
 import { PeoplePageHeader } from "@/src/modules/hr/components/people-page-header";
 import { PageShell } from "@/src/components/layout/page-shell";
+import { cn } from "@/lib/utils";
 import { formatDisplayDate, formatMoney } from "@/src/lib/format";
 import { ContractVersionHistoryTabs } from "@/src/modules/hr/components/contract-version-history-tabs";
 import { DeleteEmploymentContractButton } from "@/src/modules/hr/components/delete-employment-contract-button";
 import { EmploymentContractLifecyclePanel } from "@/src/modules/hr/components/employment-contract-lifecycle-panel";
+import { JobDescriptionAttachForm } from "@/src/modules/hr/components/job-description-attach-form";
 import { MarkContractCollectedButton } from "@/src/modules/hr/components/mark-contract-collected-button";
+import { ContractGratuityPanel } from "@/src/modules/hr/components/contract-gratuity-panel";
 import {
   calculateContractCompensation,
   getEmploymentContractProfile,
 } from "@/src/modules/hr/data/get-employment-contracts";
+import { getAttachableJobDescriptions } from "@/src/modules/hr/data/get-job-descriptions";
+import { formatJobDescriptionOptionLabel } from "@/src/modules/hr/lib/attached-job-description";
+import { canEditEmploymentContractInPlace } from "@/src/modules/hr/lib/can-edit-employment-contract-in-place";
+import {
+  formatProbationCountdown,
+  PROBATION_WARNING_DAYS,
+  resolveProbationStatus,
+} from "@/src/modules/hr/lib/contract-probation";
+import { getGratuitySettlementForContract } from "@/src/modules/payroll/data/get-gratuity-settlements";
 import { resolveEmployeeContractAccess } from "@/src/modules/hr/data/require-people-access";
+import { daysUntilExpiry } from "@/src/modules/hr/lib/correspondence-visibility";
+import { isEmploymentContractCleanupEligible } from "@/src/modules/hr/lib/expired-contract-cleanup";
 import { getCurrentUser } from "@/src/modules/auth/data/get-current-user";
 
 export const metadata: Metadata = {
@@ -35,13 +55,55 @@ function label(value: string): string {
     .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-function Detail({ labelText, value }: { labelText: string; value: string }) {
+function Detail({
+  labelText,
+  value,
+  valueClassName,
+}: {
+  labelText: string;
+  value: string;
+  valueClassName?: string;
+}) {
   return (
     <div>
       <p className="text-xs text-muted-foreground">{labelText}</p>
-      <p className="mt-1 whitespace-pre-wrap text-sm font-medium">{value}</p>
+      <p
+        className={cn(
+          "mt-1 whitespace-pre-wrap text-sm font-medium",
+          valueClassName,
+        )}
+      >
+        {value}
+      </p>
     </div>
   );
+}
+
+const CONTRACT_EXPIRY_WARNING_DAYS = 90;
+const CONTRACT_EXPIRY_CRITICAL_DAYS = 30;
+const CONTINUATION_CHANGE_TYPES = new Set(["RENEWAL", "EXTENSION"]);
+
+function formatDaysRemainingBeforeEnd(days: number): string {
+  if (days < 0) {
+    const elapsed = Math.abs(days);
+    return elapsed === 1
+      ? "Expired 1 day ago"
+      : `Expired ${elapsed} days ago`;
+  }
+
+  if (days === 0) {
+    return "Ends today";
+  }
+
+  return days === 1 ? "1 day remaining" : `${days} days remaining`;
+}
+
+function contractExpiryCountdownClass(days: number): string {
+  if (days <= CONTRACT_EXPIRY_CRITICAL_DAYS) {
+    return "text-destructive";
+  }
+
+  return "text-warning-foreground dark:text-warning";
 }
 
 function formatCollectedDisplay(value: string | null): string {
@@ -69,15 +131,53 @@ export default async function EmploymentContractPage({
     notFound();
   }
 
-  const compensation = calculateContractCompensation(contract);
+  const jobDescriptions = await getAttachableJobDescriptions(
+    contract.jobDescriptionId ? [contract.jobDescriptionId] : [],
+  );
+  const attachedJobDescription = jobDescriptions.find(
+    (option) => option.id === contract.jobDescriptionId,
+  );
+  const attachedJobDescriptionLabel = attachedJobDescription
+    ? formatJobDescriptionOptionLabel(attachedJobDescription)
+    : "No job description attached";
+
+  const compensation = await calculateContractCompensation(contract);
+  const gratuitySettlement = contract.gratuityEligible
+    ? await getGratuitySettlementForContract(contractId)
+    : null;
+  const canManageGratuity = access.capabilities.can("payroll.manage");
   const historyHref = `/people/employees/${id}/contracts`;
   const isCollected = Boolean(contract.collectedAt);
   const isEmployeeSelf = currentUser?.employeeId === id;
+  const daysRemaining = contract.endDate
+    ? daysUntilExpiry(new Date(`${contract.endDate}T00:00:00.000Z`))
+    : null;
+  const probationStatus = resolveProbationStatus(contract.probationEndDate);
+  const showProbationCountdown =
+    contract.isCurrent &&
+    probationStatus.daysUntilEnd !== null &&
+    probationStatus.daysUntilEnd <= PROBATION_WARNING_DAYS;
+  const hasContinuationContract = contract.amendments.some(
+    (successor) =>
+      CONTINUATION_CHANGE_TYPES.has(successor.changeType) &&
+      successor.status !== "CANCELLED",
+  );
+  const showExpiryCountdown =
+    !hasContinuationContract &&
+    daysRemaining !== null &&
+    daysRemaining <= CONTRACT_EXPIRY_WARNING_DAYS &&
+    (daysRemaining >= 0 || contract.isCurrent);
+  const closeHref = `/people/employees/${id}/contracts/${contract.id}/close`;
 
   const headerDescription = access.isSelfService
     ? `Your employment contract · ${contract.employee.employeeNumber}`
     : `Employment contract · ${contract.employee.employeeNumber}`;
   const headerBackLabel = access.isSelfService ? "My contracts" : "Contracts";
+  const canEditInPlace = canEditEmploymentContractInPlace({
+    status: contract.status,
+    isCurrent: contract.isCurrent,
+    startDate: contract.startDate,
+  });
   const headerActions = access.canManage ? (
     <div className="flex flex-wrap gap-2">
       {contract.isCurrent && !isCollected ? (
@@ -85,6 +185,21 @@ export default async function EmploymentContractPage({
           employeeId={id}
           contractId={contract.id}
         />
+      ) : null}
+
+      {canEditInPlace ? (
+        <Button
+          nativeButton={false}
+          variant="outline"
+          render={
+            <Link
+              href={`/people/employees/${id}/contracts/${contract.id}/edit`}
+            />
+          }
+        >
+          <Pencil />
+          Edit
+        </Button>
       ) : null}
 
       {contract.isCurrent ? (
@@ -119,9 +234,26 @@ export default async function EmploymentContractPage({
         </Button>
       ) : null}
 
+      {contract.isCurrent ? (
+        <Button
+          nativeButton={false}
+          variant="destructive"
+          render={<Link href={closeHref} />}
+        >
+          <CircleStop />
+          Close contract
+        </Button>
+      ) : null}
+
       <DeleteEmploymentContractButton
         employeeId={id}
         contractId={contract.id}
+        cleanupEligible={isEmploymentContractCleanupEligible({
+          status: contract.status,
+          endDate: contract.endDate
+            ? new Date(`${contract.endDate}T00:00:00.000Z`)
+            : null,
+        })}
       />
     </div>
   ) : undefined;
@@ -192,14 +324,56 @@ export default async function EmploymentContractPage({
             {contract.amendedAfterCollection ? (
               <Badge variant="destructive">Amended after collection</Badge>
             ) : null}
+
+            {probationStatus.label ? (
+              <Badge variant="outline">{probationStatus.label}</Badge>
+            ) : null}
           </div>
         </div>
       </section>
 
       {contract.amendedAfterCollection ? (
-        <div className="border-y border-amber-500/40 bg-amber-500/5 py-3 text-sm text-amber-900 dark:text-amber-200">
+        <div className="border-y border-warning/40 bg-warning/10 py-3 text-sm text-warning-foreground dark:text-warning">
           The employee already collected the previous version of this contract.
           This record is an amendment after that collection.
+        </div>
+      ) : null}
+
+      {access.canManage &&
+      contract.isCurrent &&
+      probationStatus.phase === "ended" ? (
+        <div className="border-y border-warning/40 bg-warning/10 py-3 text-sm text-warning-foreground dark:text-warning">
+          Probation ended
+          {contract.probationEndDate
+            ? ` on ${formatDisplayDate(contract.probationEndDate)}`
+            : ""}
+          . Employment continues on this contract unless you close it.{" "}
+          <Link
+            href={closeHref}
+            className="font-medium underline underline-offset-4"
+          >
+            Close contract
+          </Link>{" "}
+          if service should not continue.
+        </div>
+      ) : null}
+
+      {access.canManage &&
+      contract.isCurrent &&
+      probationStatus.phase === "upcoming" ? (
+        <div className="border-y border-warning/40 bg-warning/10 py-3 text-sm text-warning-foreground dark:text-warning">
+          {probationStatus.label}
+          {contract.probationEndDate
+            ? ` (${formatDisplayDate(contract.probationEndDate)})`
+            : ""}
+          . If the employee should not continue after probation,{" "}
+          <Link
+            href={closeHref}
+            className="font-medium underline underline-offset-4"
+          >
+            close the contract
+          </Link>
+          .
         </div>
       ) : null}
 
@@ -230,6 +404,23 @@ export default async function EmploymentContractPage({
             value={label(contract.changeType)}
           />
           <Detail labelText="Position" value={contract.jobTitle} />
+          {access.canManage ? (
+            <div className="md:col-span-2">
+              <JobDescriptionAttachForm
+                employeeId={id}
+                contractId={contract.id}
+                currentJobDescriptionId={contract.jobDescriptionId}
+                positionId={contract.positionId}
+                currentJobTitle={contract.jobTitle}
+                options={jobDescriptions}
+              />
+            </div>
+          ) : (
+            <Detail
+              labelText="Job description"
+              value={attachedJobDescriptionLabel}
+            />
+          )}
           <Detail
             labelText="Start date"
             value={formatDisplayDate(contract.startDate)}
@@ -242,6 +433,32 @@ export default async function EmploymentContractPage({
                 : "No end date"
             }
           />
+          {showExpiryCountdown && daysRemaining !== null ? (
+            <Detail
+              labelText="Time remaining"
+              value={formatDaysRemainingBeforeEnd(daysRemaining)}
+              valueClassName={contractExpiryCountdownClass(daysRemaining)}
+            />
+          ) : null}
+          <Detail
+            labelText="Probation end"
+            value={
+              contract.probationEndDate
+                ? formatDisplayDate(contract.probationEndDate)
+                : "No probation"
+            }
+          />
+          {showProbationCountdown && probationStatus.daysUntilEnd !== null ? (
+            <Detail
+              labelText="Probation remaining"
+              value={formatProbationCountdown(probationStatus.daysUntilEnd)}
+              valueClassName={
+                probationStatus.daysUntilEnd <= 7
+                  ? "text-destructive"
+                  : "text-warning-foreground dark:text-warning"
+              }
+            />
+          ) : null}
           <Detail
             labelText="Signed date"
             value={contract.signedDate ?? "Not recorded"}
@@ -272,10 +489,10 @@ export default async function EmploymentContractPage({
           Compensation Summary
         </h2>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 md:grid-cols-3">
           <Detail
-            labelText="Monthly base salary"
-            value={formatMoney(compensation.monthlyBaseSalary, {
+            labelText="Monthly gross compensation"
+            value={formatMoney(compensation.monthlyGrossCompensation, {
               currency: contract.currency,
             })}
           />
@@ -288,47 +505,16 @@ export default async function EmploymentContractPage({
           />
 
           <Detail
-            labelText="Monthly gross compensation"
-            value={formatMoney(compensation.monthlyGrossCompensation, {
-              currency: contract.currency,
-            })}
-          />
-
-          <Detail
             labelText="Annual gross compensation"
             value={formatMoney(compensation.annualGrossCompensation, {
               currency: contract.currency,
             })}
           />
-
-          <Detail
-            labelText="Annual recurring allowances"
-            value={formatMoney(compensation.annualRecurringAllowances, {
-              currency: contract.currency,
-            })}
-          />
-
-          <Detail
-            labelText="One-time allowances"
-            value={formatMoney(compensation.oneTimeAllowances, {
-              currency: contract.currency,
-            })}
-          />
-
-          <Detail
-            labelText="Annual taxable allowances"
-            value={formatMoney(compensation.taxableAllowanceAnnualTotal, {
-              currency: contract.currency,
-            })}
-          />
-
-          <Detail
-            labelText="Gratuity-eligible annual earnings"
-            value={formatMoney(compensation.gratuityEligibleAnnualEarnings, {
-              currency: contract.currency,
-            })}
-          />
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Gross = base salary (above) + recurring allowances. Line items are in
+          Allowances; gratuity is in Gratuity.
+        </p>
       </section>
 
       <section>
@@ -391,10 +577,6 @@ export default async function EmploymentContractPage({
                     <p className="mt-1 text-sm font-medium">
                       {allowance.isTaxable ? "Yes" : "No"}
                     </p>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Gratuity:{" "}
-                      {allowance.includedInGratuity ? "Included" : "Excluded"}
-                    </p>
                   </div>
                 </div>
               ))}
@@ -408,78 +590,23 @@ export default async function EmploymentContractPage({
           Gratuity
         </h2>
 
-        <div className="grid gap-6 md:grid-cols-3">
-          <Detail
-            labelText="Eligible"
-            value={contract.gratuityEligible ? "Yes" : "No"}
-          />
-          <Detail
-            labelText="Gratuity rate"
-            value={
-              contract.gratuityRate
-                ? `${contract.gratuityRate}%`
-                : "Not applicable"
-            }
-          />
-          <Detail
-            labelText="Tax rate"
-            value={
-              contract.gratuityTaxRate
-                ? `${contract.gratuityTaxRate}%`
-                : "Not applicable"
-            }
-          />
-          <Detail
-            labelText="Contract months"
-            value={compensation.contractMonths ?? "Needs end date"}
-          />
-          <Detail
-            labelText="Eligible earnings (period)"
-            value={
-              compensation.estimatedGrossEarnings
-                ? formatMoney(compensation.estimatedGrossEarnings, {
-                    currency: contract.currency,
-                  })
-                : "Not applicable"
-            }
-          />
-          <Detail
-            labelText="Estimated gross gratuity"
-            value={
-              compensation.estimatedGrossGratuity
-                ? formatMoney(compensation.estimatedGrossGratuity, {
-                    currency: contract.currency,
-                  })
-                : "Not applicable"
-            }
-          />
-          <Detail
-            labelText="Estimated tax"
-            value={
-              compensation.estimatedTax
-                ? formatMoney(compensation.estimatedTax, {
-                    currency: contract.currency,
-                  })
-                : "Not applicable"
-            }
-          />
-          <Detail
-            labelText="Estimated net gratuity"
-            value={
-              compensation.estimatedNetGratuity
-                ? formatMoney(compensation.estimatedNetGratuity, {
-                    currency: contract.currency,
-                  })
-                : "Not applicable"
-            }
-          />
-          <Detail
-            labelText="Annual eligible earnings base"
-            value={formatMoney(compensation.gratuityEligibleAnnualEarnings, {
-              currency: contract.currency,
-            })}
-          />
-        </div>
+        <ContractGratuityPanel
+          settlement={gratuitySettlement}
+          canManage={canManageGratuity}
+          employeeId={id}
+          contractId={contractId}
+          fallback={{
+            eligible: contract.gratuityEligible,
+            rate: contract.gratuityRate,
+            taxRate: contract.gratuityTaxRate,
+            contractMonths: compensation.contractMonths,
+            estimatedGrossEarnings: compensation.estimatedGrossEarnings,
+            estimatedGrossGratuity: compensation.estimatedGrossGratuity,
+            estimatedTax: compensation.estimatedTax,
+            estimatedNetGratuity: compensation.estimatedNetGratuity,
+            currency: contract.currency,
+          }}
+        />
       </section>
     </PageShell>
   );

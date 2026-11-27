@@ -1,6 +1,28 @@
 import { prisma } from "@/lib/prisma";
-import { calculateContractGratuityEstimate } from "@/src/modules/hr/services/calculate-contract-gratuity";
-import { resolveEmployeePositionTitle } from "@/src/modules/hr/lib/employee-position";
+import { getSessionOrganizationId } from "@/src/modules/auth/lib/organization-scope";
+import {
+  calculateContractGratuity,
+  monthlyEligibleEarnings,
+  roundMoney,
+} from "@/src/modules/payroll/lib/calculate-gratuity";
+import {
+  defaultTtGratuityPolicyInput,
+  getGratuityPolicyAsOf,
+  toGratuityPolicyInput,
+} from "@/src/modules/payroll/data/get-gratuity-policy";
+import {
+  attachedJobDescriptionTitle,
+  currentActiveJobDescriptionTitleSelect,
+  resolveEmployeePositionTitle,
+} from "@/src/modules/hr/lib/employee-position";
+import { reconcileEmploymentContractsForEmployee } from "@/src/modules/hr/services/expire-ended-employment-contracts";
+import { collapseSamePeriodContractHistory } from "@/src/modules/hr/lib/collapse-same-period-contract-history";
+
+export type EmploymentContractListAllowance = {
+  categoryName: string;
+  amount: string;
+  frequency: string;
+};
 
 export type EmploymentContractListRecord = {
   id: string;
@@ -10,13 +32,17 @@ export type EmploymentContractListRecord = {
   status: string;
   startDate: string;
   endDate: string | null;
+  probationEndDate: string | null;
   jobTitle: string;
   baseSalary: string;
+  allowanceTotal: string;
+  allowanceItems: EmploymentContractListAllowance[];
   currency: string;
   gratuityEligible: boolean;
   gratuityRate: string | null;
   gratuityTaxRate: string | null;
   isCurrent: boolean;
+  sourceContractId: string | null;
   signedDate: string | null;
   collectedAt: string | null;
   terminationDate: string | null;
@@ -44,6 +70,26 @@ export type EmployeeContractHistory = {
   contracts: EmploymentContractListRecord[];
 };
 
+function monthlyAllowanceTotal(
+  allowances: Array<{
+    amount: { toString(): string };
+    frequency: string;
+  }>,
+): string {
+  let monthly = 0;
+
+  for (const allowance of allowances) {
+    const amount = Number(allowance.amount.toString());
+    if (!Number.isFinite(amount) || allowance.frequency === "ONE_TIME") {
+      continue;
+    }
+
+    monthly += annualizeAllowance(amount, allowance.frequency) / 12;
+  }
+
+  return monthly.toFixed(2);
+}
+
 function mapContract(contract: {
   id: string;
   contractNumber: string | null;
@@ -52,13 +98,16 @@ function mapContract(contract: {
   status: string;
   startDate: Date;
   endDate: Date | null;
+  probationEndDate?: Date | null;
   jobTitle: string;
+  jobDescription?: { title: string } | null;
   baseSalary: { toString(): string };
   currency: string;
   gratuityEligible: boolean;
   gratuityRate: { toString(): string } | null;
   gratuityTaxRate: { toString(): string } | null;
   isCurrent: boolean;
+  sourceContractId?: string | null;
   signedDate: Date | null;
   collectedAt: Date | null;
   terminationDate: Date | null;
@@ -66,7 +115,14 @@ function mapContract(contract: {
   notes: string | null;
   createdAt: Date;
   updatedAt: Date;
+  allowances?: Array<{
+    amount: { toString(): string };
+    frequency: string;
+    category?: { name: string };
+  }>;
 }): EmploymentContractListRecord {
+  const allowances = contract.allowances ?? [];
+
   return {
     id: contract.id,
     contractNumber: contract.contractNumber,
@@ -75,13 +131,22 @@ function mapContract(contract: {
     status: contract.status,
     startDate: contract.startDate.toISOString().slice(0, 10),
     endDate: contract.endDate?.toISOString().slice(0, 10) ?? null,
-    jobTitle: contract.jobTitle,
+    probationEndDate:
+      contract.probationEndDate?.toISOString().slice(0, 10) ?? null,
+    jobTitle: contract.jobDescription?.title?.trim() || contract.jobTitle,
     baseSalary: contract.baseSalary.toString(),
+    allowanceTotal: monthlyAllowanceTotal(allowances),
+    allowanceItems: allowances.map((allowance) => ({
+      categoryName: allowance.category?.name ?? "Allowance",
+      amount: allowance.amount.toString(),
+      frequency: allowance.frequency,
+    })),
     currency: contract.currency,
     gratuityEligible: contract.gratuityEligible,
     gratuityRate: contract.gratuityRate?.toString() ?? null,
     gratuityTaxRate: contract.gratuityTaxRate?.toString() ?? null,
     isCurrent: contract.isCurrent,
+    sourceContractId: contract.sourceContractId ?? null,
     signedDate: contract.signedDate?.toISOString().slice(0, 10) ?? null,
     collectedAt: contract.collectedAt?.toISOString() ?? null,
     terminationDate:
@@ -96,6 +161,8 @@ function mapContract(contract: {
 export async function getEmployeeContractHistory(
   employeeId: string,
 ): Promise<EmployeeContractHistory | null> {
+  await reconcileEmploymentContractsForEmployee(employeeId);
+
   const employee = await prisma.employee.findUnique({
     where: {
       id: employeeId,
@@ -119,6 +186,7 @@ export async function getEmployeeContractHistory(
       position: {
         select: {
           title: true,
+          jobDescriptions: currentActiveJobDescriptionTitleSelect,
         },
       },
       assignments: {
@@ -127,6 +195,11 @@ export async function getEmployeeContractHistory(
         },
         take: 1,
         select: {
+          jobDescription: {
+            select: {
+              title: true,
+            },
+          },
           position: {
             select: {
               title: true,
@@ -154,13 +227,20 @@ export async function getEmployeeContractHistory(
           status: true,
           startDate: true,
           endDate: true,
+          probationEndDate: true,
           jobTitle: true,
+          jobDescription: {
+            select: {
+              title: true,
+            },
+          },
           baseSalary: true,
           currency: true,
           gratuityEligible: true,
           gratuityRate: true,
           gratuityTaxRate: true,
           isCurrent: true,
+          sourceContractId: true,
           signedDate: true,
           collectedAt: true,
           terminationDate: true,
@@ -168,6 +248,22 @@ export async function getEmployeeContractHistory(
           notes: true,
           createdAt: true,
           updatedAt: true,
+          allowances: {
+            orderBy: {
+              category: {
+                name: "asc",
+              },
+            },
+            select: {
+              amount: true,
+              frequency: true,
+              category: {
+                select: {
+                  name: true,
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -191,14 +287,26 @@ export async function getEmployeeContractHistory(
       positionId: employee.positionId,
       departmentName: employee.department?.name ?? null,
       positionTitle: resolveEmployeePositionTitle({
+        jobDescriptionTitle: attachedJobDescriptionTitle({
+          contractTitle: employee.contracts.find(
+            (contract) =>
+              contract.isCurrent && contract.status === "ACTIVE",
+          )?.jobDescription?.title,
+          assignmentTitle: employee.assignments[0]?.jobDescription?.title,
+          positionTitle: employee.position?.jobDescriptions[0]?.title,
+        }),
         assignmentPositionTitle: employee.assignments[0]?.position?.title,
         positionTitle: employee.position?.title,
         contractJobTitle:
-          employee.contracts.find((contract) => contract.isCurrent)?.jobTitle ??
-          null,
+          employee.contracts.find(
+            (contract) =>
+              contract.isCurrent && contract.status === "ACTIVE",
+          )?.jobTitle ?? null,
       }),
     },
-    contracts: employee.contracts.map(mapContract),
+    contracts: collapseSamePeriodContractHistory(
+      employee.contracts.map(mapContract),
+    ),
   };
 }
 
@@ -209,6 +317,7 @@ export type EmploymentContractProfile = EmploymentContractListRecord & {
     firstName: string;
     lastName: string;
     workforceCategory: string;
+    positionId: string | null;
   };
   sourceContract: {
     id: string;
@@ -244,10 +353,11 @@ export type EmploymentContractProfile = EmploymentContractListRecord & {
   }[];
   amendedAfterCollection: boolean;
   terminationReason: string | null;
-  probationEndDate: string | null;
   noticePeriodDays: number | null;
   fte: string | null;
   standardHoursPerWeek: string | null;
+  jobDescriptionId: string | null;
+  positionId: string | null;
   approvedAt: string | null;
   employeeSignedAt: string | null;
   orgSignedAt: string | null;
@@ -288,12 +398,18 @@ export async function getEmploymentContractProfile(
       startDate: true,
       endDate: true,
       jobTitle: true,
+      jobDescription: {
+        select: {
+          title: true,
+        },
+      },
       baseSalary: true,
       currency: true,
       gratuityEligible: true,
       gratuityRate: true,
       gratuityTaxRate: true,
       isCurrent: true,
+      sourceContractId: true,
       signedDate: true,
       collectedAt: true,
       terminationDate: true,
@@ -306,6 +422,8 @@ export async function getEmploymentContractProfile(
       noticePeriodDays: true,
       fte: true,
       standardHoursPerWeek: true,
+      jobDescriptionId: true,
+      positionId: true,
       approvedAt: true,
       employeeSignedAt: true,
       orgSignedAt: true,
@@ -323,6 +441,7 @@ export async function getEmploymentContractProfile(
           firstName: true,
           lastName: true,
           workforceCategory: true,
+          positionId: true,
         },
       },
       sourceContract: {
@@ -332,6 +451,11 @@ export async function getEmploymentContractProfile(
           changeType: true,
           status: true,
           jobTitle: true,
+          jobDescription: {
+            select: {
+              title: true,
+            },
+          },
           startDate: true,
           endDate: true,
           collectedAt: true,
@@ -382,9 +506,22 @@ export async function getEmploymentContractProfile(
 
   const previousVersions: EmploymentContractProfile["previousVersions"] = [];
 
+  // Amendment history only — stop at renewal/extension boundaries so prior
+  // employment periods stay out of this list.
+  const amendmentChangeTypes = new Set([
+    "AMENDMENT",
+    "SALARY_ADJUSTMENT",
+    "POSITION_CHANGE",
+  ]);
+
+  let linkChangeType: string = contract.changeType;
   let walkId = contract.sourceContract?.id ?? null;
 
   while (walkId) {
+    if (!amendmentChangeTypes.has(linkChangeType)) {
+      break;
+    }
+
     const previous = await prisma.employmentContract.findFirst({
       where: {
         id: walkId,
@@ -396,6 +533,11 @@ export async function getEmploymentContractProfile(
         changeType: true,
         status: true,
         jobTitle: true,
+        jobDescription: {
+          select: {
+            title: true,
+          },
+        },
         startDate: true,
         endDate: true,
         collectedAt: true,
@@ -415,7 +557,7 @@ export async function getEmploymentContractProfile(
       contractNumber: previous.contractNumber,
       changeType: previous.changeType,
       status: previous.status,
-      jobTitle: previous.jobTitle,
+      jobTitle: previous.jobDescription?.title?.trim() || previous.jobTitle,
       startDate: previous.startDate.toISOString().slice(0, 10),
       endDate: previous.endDate?.toISOString().slice(0, 10) ?? null,
       collectedAt: previous.collectedAt?.toISOString() ?? null,
@@ -424,6 +566,7 @@ export async function getEmploymentContractProfile(
       isCurrent: previous.isCurrent,
     });
 
+    linkChangeType = previous.changeType;
     walkId = previous.sourceContractId;
   }
 
@@ -438,10 +581,11 @@ export async function getEmploymentContractProfile(
     employee: contract.employee,
     terminationReason: contract.terminationReason,
     amendedAfterCollection,
-    probationEndDate: contract.probationEndDate?.toISOString().slice(0, 10) ?? null,
     noticePeriodDays: contract.noticePeriodDays,
     fte: contract.fte?.toString() ?? null,
     standardHoursPerWeek: contract.standardHoursPerWeek?.toString() ?? null,
+    jobDescriptionId: contract.jobDescriptionId,
+    positionId: contract.positionId ?? contract.employee.positionId,
     approvedAt: contract.approvedAt?.toISOString() ?? null,
     employeeSignedAt: contract.employeeSignedAt?.toISOString() ?? null,
     orgSignedAt: contract.orgSignedAt?.toISOString() ?? null,
@@ -497,16 +641,19 @@ export type ContractMonitoringRecord = {
   employeeId: string;
   employeeNumber: string;
   employeeName: string;
+  workforceCategory: string;
   contractNumber: string | null;
   positionTitle: string;
   contractType: string;
   status: string;
   startDate: string;
   endDate: string | null;
+  probationEndDate: string | null;
   baseSalary: string;
   currency: string;
   isCurrent: boolean;
   daysUntilExpiry: number | null;
+  daysUntilProbationEnd: number | null;
   expiryCategory:
     | "EXPIRED"
     | "WITHIN_30_DAYS"
@@ -514,6 +661,11 @@ export type ContractMonitoringRecord = {
     | "WITHIN_90_DAYS"
     | "LATER"
     | "NO_END_DATE";
+  probationCategory:
+    | "ENDED"
+    | "WITHIN_30_DAYS"
+    | "LATER"
+    | "NO_PROBATION";
   gratuityEligible: boolean;
   estimatedGrossEarnings: string | null;
   estimatedGrossGratuity: string | null;
@@ -531,6 +683,7 @@ export type ContractMonitoringDashboard = {
     expiringWithin30Days: number;
     expiringWithin60Days: number;
     expiringWithin90Days: number;
+    probationEndingWithin30Days: number;
     expired: number;
     missingEndDate: number;
     estimatedNetGratuityExposure: string;
@@ -563,15 +716,29 @@ function contractExpiryCategory(
   return "LATER";
 }
 
+function probationMonitorCategory(
+  daysUntilProbationEnd: number | null,
+): ContractMonitoringRecord["probationCategory"] {
+  if (daysUntilProbationEnd === null) {
+    return "NO_PROBATION";
+  }
+
+  if (daysUntilProbationEnd < 0) {
+    return "ENDED";
+  }
+
+  if (daysUntilProbationEnd <= 30) {
+    return "WITHIN_30_DAYS";
+  }
+
+  return "LATER";
+}
+
 export async function getContractMonitoringDashboard(): Promise<ContractMonitoringDashboard> {
-  const organization = await prisma.organization.findFirst({
-    orderBy: {
-      createdAt: "asc",
-    },
-    select: {
-      id: true,
-    },
-  });
+  const __sessionOrganizationId = await getSessionOrganizationId();
+  const organization = __sessionOrganizationId
+    ? { id: __sessionOrganizationId }
+    : null;
 
   if (!organization) {
     return {
@@ -584,6 +751,7 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
         expiringWithin30Days: 0,
         expiringWithin60Days: 0,
         expiringWithin90Days: 0,
+        probationEndingWithin30Days: 0,
         expired: 0,
         missingEndDate: 0,
         estimatedNetGratuityExposure: "0.00",
@@ -615,7 +783,13 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
       status: true,
       startDate: true,
       endDate: true,
+      probationEndDate: true,
       jobTitle: true,
+      jobDescription: {
+        select: {
+          title: true,
+        },
+      },
       baseSalary: true,
       currency: true,
       gratuityEligible: true,
@@ -635,9 +809,11 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
           employeeNumber: true,
           firstName: true,
           lastName: true,
+          workforceCategory: true,
           position: {
             select: {
               title: true,
+              jobDescriptions: currentActiveJobDescriptionTitleSelect,
             },
           },
           assignments: {
@@ -646,6 +822,11 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
             },
             take: 1,
             select: {
+              jobDescription: {
+                select: {
+                  title: true,
+                },
+              },
               position: {
                 select: {
                   title: true,
@@ -661,8 +842,25 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
 
-  const records = contracts.map((contract) => {
+  const policyCache = new Map<
+    string,
+    Awaited<ReturnType<typeof getGratuityPolicyAsOf>>
+  >();
+
+  async function policyAsOfCached(endDate: Date) {
+    const key = endDate.toISOString().slice(0, 10);
+    if (policyCache.has(key)) {
+      return policyCache.get(key) ?? null;
+    }
+    const policy = await getGratuityPolicyAsOf(endDate);
+    policyCache.set(key, policy);
+    return policy;
+  }
+
+  const records = await Promise.all(
+    contracts.map(async (contract) => {
     let daysUntilExpiry: number | null = null;
+    let daysUntilProbationEnd: number | null = null;
 
     if (contract.endDate) {
       const endDate = new Date(contract.endDate);
@@ -673,17 +871,26 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
       );
     }
 
+    if (contract.probationEndDate) {
+      const probationEnd = new Date(contract.probationEndDate);
+      probationEnd.setUTCHours(0, 0, 0, 0);
+
+      daysUntilProbationEnd = Math.ceil(
+        (probationEnd.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
+      );
+    }
+
     let estimatedGrossEarnings: number | null = null;
     let estimatedGrossGratuity: number | null = null;
     let estimatedTax: number | null = null;
     let estimatedNetGratuity: number | null = null;
 
-    if (
-      contract.gratuityEligible &&
-      contract.endDate &&
-      contract.gratuityRate
-    ) {
-      const estimate = calculateContractGratuityEstimate({
+    if (contract.gratuityEligible && contract.endDate) {
+      const policyRecord = await policyAsOfCached(contract.endDate);
+      const policy = policyRecord
+        ? toGratuityPolicyInput(policyRecord)
+        : defaultTtGratuityPolicyInput();
+      const estimate = calculateContractGratuity({
         startDate: contract.startDate,
         endDate: contract.endDate,
         baseSalary: contract.baseSalary.toString(),
@@ -692,8 +899,8 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
           frequency: allowance.frequency,
           includedInGratuity: allowance.includedInGratuity,
         })),
-        gratuityRate: contract.gratuityRate.toString(),
-        gratuityTaxRate: contract.gratuityTaxRate?.toString() ?? 0,
+        ratePercent: contract.gratuityRate?.toString() ?? null,
+        policy,
       });
 
       estimatedGrossEarnings = estimate.estimatedGrossEarnings;
@@ -702,39 +909,51 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
       estimatedNetGratuity = estimate.estimatedNetGratuity;
     }
 
-    const positionTitle =
-      contract.isCurrent
-        ? resolveEmployeePositionTitle({
-            assignmentPositionTitle:
-              contract.employee.assignments[0]?.position?.title,
-            positionTitle: contract.employee.position?.title,
-            contractJobTitle: contract.jobTitle,
-          }) ?? contract.jobTitle
-        : contract.jobTitle;
+    const positionTitle = contract.isCurrent
+      ? resolveEmployeePositionTitle({
+          jobDescriptionTitle: attachedJobDescriptionTitle({
+            contractTitle: contract.jobDescription?.title,
+            assignmentTitle:
+              contract.employee.assignments[0]?.jobDescription?.title,
+            positionTitle:
+              contract.employee.position?.jobDescriptions?.[0]?.title,
+          }),
+          assignmentPositionTitle:
+            contract.employee.assignments[0]?.position?.title,
+          positionTitle: contract.employee.position?.title,
+          contractJobTitle: contract.jobTitle,
+        }) ?? (contract.jobDescription?.title?.trim() || contract.jobTitle)
+      : contract.jobDescription?.title?.trim() || contract.jobTitle;
 
     return {
       id: contract.id,
       employeeId: contract.employee.id,
       employeeNumber: contract.employee.employeeNumber,
       employeeName: `${contract.employee.firstName} ${contract.employee.lastName}`,
+      workforceCategory: contract.employee.workforceCategory,
       contractNumber: contract.contractNumber,
       positionTitle,
       contractType: contract.contractType,
       status: contract.status,
       startDate: contract.startDate.toISOString().slice(0, 10),
       endDate: contract.endDate?.toISOString().slice(0, 10) ?? null,
+      probationEndDate:
+        contract.probationEndDate?.toISOString().slice(0, 10) ?? null,
       baseSalary: contract.baseSalary.toString(),
       currency: contract.currency,
       isCurrent: contract.isCurrent,
       daysUntilExpiry,
+      daysUntilProbationEnd,
       expiryCategory: contractExpiryCategory(daysUntilExpiry),
+      probationCategory: probationMonitorCategory(daysUntilProbationEnd),
       gratuityEligible: contract.gratuityEligible,
       estimatedGrossEarnings: estimatedGrossEarnings?.toFixed(2) ?? null,
       estimatedGrossGratuity: estimatedGrossGratuity?.toFixed(2) ?? null,
       estimatedTax: estimatedTax?.toFixed(2) ?? null,
       estimatedNetGratuity: estimatedNetGratuity?.toFixed(2) ?? null,
     } satisfies ContractMonitoringRecord;
-  });
+  }),
+  );
 
   const currentRecords = records.filter((contract) => contract.isCurrent);
 
@@ -766,8 +985,17 @@ export async function getContractMonitoringDashboard(): Promise<ContractMonitori
       expiringWithin90Days: currentRecords.filter(
         (contract) => contract.expiryCategory === "WITHIN_90_DAYS",
       ).length,
-      expired: currentRecords.filter(
-        (contract) => contract.expiryCategory === "EXPIRED",
+      probationEndingWithin30Days: currentRecords.filter(
+        (contract) =>
+          contract.isCurrent &&
+          (contract.probationCategory === "WITHIN_30_DAYS" ||
+            contract.probationCategory === "ENDED"),
+      ).length,
+      expired: records.filter(
+        (contract) =>
+          contract.expiryCategory === "EXPIRED" ||
+          contract.status === "EXPIRED" ||
+          contract.status === "TERMINATED",
       ).length,
       missingEndDate: currentRecords.filter(
         (contract) => contract.expiryCategory === "NO_END_DATE",
@@ -789,14 +1017,10 @@ export type AllowanceCategoryRecord = {
 export async function getAllowanceCategories(): Promise<
   AllowanceCategoryRecord[]
 > {
-  const organization = await prisma.organization.findFirst({
-    orderBy: {
-      createdAt: "asc",
-    },
-    select: {
-      id: true,
-    },
-  });
+  const __sessionOrganizationId = await getSessionOrganizationId();
+  const organization = __sessionOrganizationId
+    ? { id: __sessionOrganizationId }
+    : null;
 
   if (!organization) {
     return [];
@@ -830,6 +1054,11 @@ export type ContractCompensationSummary = {
   annualGrossCompensation: string;
   taxableAllowanceAnnualTotal: string;
   nonTaxableAllowanceAnnualTotal: string;
+  /**
+   * TT gratuity eligible gross for the contract term when an end date exists
+   * (monthly eligible × inclusive months). Otherwise annualized monthly
+   * eligible (× 12) as a provisional base.
+   */
   gratuityEligibleAnnualEarnings: string;
   contractMonths: string | null;
   estimatedGrossEarnings: string | null;
@@ -855,7 +1084,7 @@ function annualizeAllowance(amount: number, frequency: string): number {
   }
 }
 
-export function calculateContractCompensation(contract: {
+export async function calculateContractCompensation(contract: {
   baseSalary: string;
   startDate: string;
   endDate: string | null;
@@ -868,14 +1097,13 @@ export function calculateContractCompensation(contract: {
     isTaxable: boolean;
     includedInGratuity: boolean;
   }[];
-}): ContractCompensationSummary {
+}): Promise<ContractCompensationSummary> {
   const monthlyBaseSalary = Number(contract.baseSalary);
 
   let annualRecurringAllowances = 0;
   let oneTimeAllowances = 0;
   let taxableAllowanceAnnualTotal = 0;
   let nonTaxableAllowanceAnnualTotal = 0;
-  let gratuityEligibleAllowanceAnnualTotal = 0;
 
   for (const allowance of contract.allowances) {
     const amount = Number(allowance.amount);
@@ -894,10 +1122,6 @@ export function calculateContractCompensation(contract: {
     } else {
       nonTaxableAllowanceAnnualTotal += annualValue;
     }
-
-    if (allowance.includedInGratuity) {
-      gratuityEligibleAllowanceAnnualTotal += annualValue;
-    }
   }
 
   const monthlyRecurringAllowances = annualRecurringAllowances / 12;
@@ -910,8 +1134,15 @@ export function calculateContractCompensation(contract: {
   const annualGrossCompensation =
     annualBaseSalary + annualRecurringAllowances + oneTimeAllowances;
 
-  const gratuityEligibleAnnualEarnings =
-    annualBaseSalary + gratuityEligibleAllowanceAnnualTotal;
+  // Same monthly eligible base as TT PCT_OF_TERM_EARNINGS (calculate-gratuity).
+  const monthlyGratuityEligible = monthlyEligibleEarnings(
+    monthlyBaseSalary,
+    contract.allowances,
+  );
+  // Provisional annualized figure when term length is unknown.
+  let gratuityEligibleAnnualEarnings = roundMoney(
+    monthlyGratuityEligible * 12,
+  );
 
   let contractMonths: string | null = null;
   let estimatedGrossEarnings: string | null = null;
@@ -919,21 +1150,31 @@ export function calculateContractCompensation(contract: {
   let estimatedTax: string | null = null;
   let estimatedNetGratuity: string | null = null;
 
-  if (contract.gratuityEligible && contract.endDate && contract.gratuityRate) {
-    const estimate = calculateContractGratuityEstimate({
+  if (contract.endDate) {
+    const asOf = new Date(`${contract.endDate}T00:00:00.000Z`);
+    const policyRecord = await getGratuityPolicyAsOf(asOf);
+    const policy = policyRecord
+      ? toGratuityPolicyInput(policyRecord)
+      : defaultTtGratuityPolicyInput();
+    const estimate = calculateContractGratuity({
       startDate: new Date(`${contract.startDate}T00:00:00.000Z`),
-      endDate: new Date(`${contract.endDate}T00:00:00.000Z`),
+      endDate: asOf,
       baseSalary: contract.baseSalary,
       allowances: contract.allowances,
-      gratuityRate: contract.gratuityRate,
-      gratuityTaxRate: contract.gratuityTaxRate,
+      ratePercent: contract.gratuityRate,
+      policy,
     });
 
-    contractMonths = String(estimate.contractMonths);
-    estimatedGrossEarnings = estimate.estimatedGrossEarnings.toFixed(2);
-    estimatedGrossGratuity = estimate.estimatedGrossGratuity.toFixed(2);
-    estimatedTax = estimate.estimatedTax.toFixed(2);
-    estimatedNetGratuity = estimate.estimatedNetGratuity.toFixed(2);
+    // TT eligible gross for the term — the total the rate% is applied to.
+    gratuityEligibleAnnualEarnings = estimate.estimatedGrossEarnings;
+
+    if (contract.gratuityEligible) {
+      contractMonths = String(estimate.contractMonths);
+      estimatedGrossEarnings = estimate.estimatedGrossEarnings.toFixed(2);
+      estimatedGrossGratuity = estimate.estimatedGrossGratuity.toFixed(2);
+      estimatedTax = estimate.estimatedTax.toFixed(2);
+      estimatedNetGratuity = estimate.estimatedNetGratuity.toFixed(2);
+    }
   }
 
   return {

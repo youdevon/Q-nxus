@@ -9,9 +9,11 @@ import {
 } from "@/src/modules/notifications/actions/manage-user-notifications";
 import type { NotificationBellState } from "@/src/modules/notifications/data/get-notification-bell-state";
 import { useAuth } from "@/src/modules/auth/context/auth-provider";
+import { incomingNotificationsToAnnounce } from "@/src/modules/notifications/lib/incoming-notification-limit";
+import { showIncomingNotificationToast } from "@/src/modules/notifications/lib/show-incoming-notification-toast";
 import type { AppNotification } from "@/src/types/notifications";
 
-const POLL_INTERVAL_MS = 30_000;
+const POLL_INTERVAL_MS = 20_000;
 const BELL_ENDPOINT = "/api/notifications/bell";
 
 type NotificationContextValue = {
@@ -28,21 +30,85 @@ type NotificationContextValue = {
 const NotificationContext =
   React.createContext<NotificationContextValue | null>(null);
 
-async function fetchBellState(
-  signal?: AbortSignal,
-): Promise<NotificationBellState> {
-  const response = await fetch(BELL_ENDPOINT, {
-    method: "GET",
-    credentials: "same-origin",
-    cache: "no-store",
-    signal,
-  });
+function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return true;
+  }
+
+  return error instanceof Error && error.name === "AbortError";
+}
+
+/** Transient fetch failures (server restart, HMR, offline) — not actionable. */
+function isTransientNetworkError(error: unknown): boolean {
+  if (!(error instanceof TypeError)) {
+    return false;
+  }
+
+  const message = error.message.toLowerCase();
+  return (
+    message.includes("failed to fetch") ||
+    message.includes("networkerror") ||
+    message.includes("load failed") ||
+    message.includes("network request failed")
+  );
+}
+
+/** A signed-out bell is expected once a session expires, so it is not an error. */
+type BellFetchResult =
+  | { kind: "state"; state: NotificationBellState }
+  | { kind: "signedOut" }
+  | { kind: "unavailable" };
+
+async function fetchBellState(): Promise<BellFetchResult> {
+  let response: Response;
+  try {
+    response = await fetch(BELL_ENDPOINT, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      // Without this, an auth redirect to /login is followed transparently and
+      // arrives as a 200 HTML page that reads as corrupt JSON.
+      redirect: "manual",
+    });
+  } catch (error) {
+    if (isAbortError(error) || isTransientNetworkError(error)) {
+      return { kind: "unavailable" };
+    }
+    throw error;
+  }
+
+  const wasRedirected =
+    response.type === "opaqueredirect" ||
+    response.redirected ||
+    (response.status >= 300 && response.status < 400);
+
+  if (
+    wasRedirected ||
+    response.status === 401 ||
+    response.status === 403
+  ) {
+    return { kind: "signedOut" };
+  }
 
   if (!response.ok) {
     throw new Error(`Notification bell request failed (${response.status})`);
   }
 
-  return (await response.json()) as NotificationBellState;
+  // Prefer text → JSON.parse so empty bodies and HTML error pages produce a
+  // clear error. Safari surfaces bad JSON as
+  // "The string did not match the expected pattern."
+  const text = await response.text();
+  if (!text.trim()) {
+    throw new Error("Notification bell response was empty");
+  }
+
+  try {
+    return { kind: "state", state: JSON.parse(text) as NotificationBellState };
+  } catch {
+    throw new Error(
+      `Notification bell response was not JSON (${text.slice(0, 80)})`,
+    );
+  }
 }
 
 export function NotificationProvider({
@@ -64,27 +130,38 @@ export function NotificationProvider({
   /** Bumped on local mutations so in-flight refreshes cannot overwrite them. */
   const mutationEpoch = React.useRef(0);
   const hasLoadedOnce = React.useRef(false);
+  const hasPrimedIncomingToasts = React.useRef(false);
+  const seenNotificationIds = React.useRef(new Set<string>());
   const notificationsRef = React.useRef(notifications);
-  const abortRef = React.useRef<AbortController | null>(null);
+  /** Set when the server reports no session, to stop the poll from retrying. */
+  const isSignedOut = React.useRef(false);
 
   React.useEffect(() => {
     notificationsRef.current = notifications;
   }, [notifications]);
 
+  const clearBell = React.useCallback(() => {
+    setNotifications([]);
+    setUnreadCount(0);
+    setUnreadActionUrls([]);
+    setIsLoading(false);
+  }, []);
+
   const refresh = React.useCallback(async () => {
     if (!user) {
-      setNotifications([]);
-      setUnreadCount(0);
-      setUnreadActionUrls([]);
-      setIsLoading(false);
+      clearBell();
       hasLoadedOnce.current = false;
+      hasPrimedIncomingToasts.current = false;
+      seenNotificationIds.current = new Set();
       return;
     }
 
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    if (isSignedOut.current) {
+      return;
+    }
 
+    // Stale responses are dropped via requestId — avoid AbortController so
+    // mid-body cancels do not surface as Safari JSON SyntaxErrors.
     const requestId = ++refreshRequestId.current;
     const epochAtStart = mutationEpoch.current;
 
@@ -93,9 +170,20 @@ export function NotificationProvider({
     }
 
     try {
-      const state = await fetchBellState(controller.signal);
+      const result = await fetchBellState();
 
       if (requestId !== refreshRequestId.current) {
+        return;
+      }
+
+      if (result.kind === "unavailable") {
+        // Keep last known bell state; the next poll/focus will retry.
+        return;
+      }
+
+      if (result.kind === "signedOut") {
+        isSignedOut.current = true;
+        clearBell();
         return;
       }
 
@@ -104,6 +192,7 @@ export function NotificationProvider({
         return;
       }
 
+      const { state } = result;
       setNotifications(state.notifications);
       setUnreadCount(state.unreadCount);
       setUnreadActionUrls(
@@ -111,7 +200,7 @@ export function NotificationProvider({
       );
       hasLoadedOnce.current = true;
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
+      if (isAbortError(error) || isTransientNetworkError(error)) {
         return;
       }
       console.error("Failed to refresh notifications:", error);
@@ -120,19 +209,22 @@ export function NotificationProvider({
         setIsLoading(false);
       }
     }
-  }, [user]);
+  }, [clearBell, user]);
 
   React.useEffect(() => {
-    // Defer so setState inside refresh is not synchronous within the effect body.
+    // A rendered document means the session passed the proxy, so allow polling
+    // again after a previous refresh was rejected as signed out.
+    isSignedOut.current = false;
+
+    // Mount / auth change only — do not refetch on every client navigation.
     const timeoutId = window.setTimeout(() => {
       void refresh();
     }, 0);
 
     return () => {
       window.clearTimeout(timeoutId);
-      abortRef.current?.abort();
     };
-  }, [refresh, pathname]);
+  }, [refresh]);
 
   React.useEffect(() => {
     if (!user) {
@@ -140,6 +232,11 @@ export function NotificationProvider({
     }
 
     const intervalId = window.setInterval(() => {
+      // Background tabs catch up on visibilitychange; skipping them keeps
+      // server load proportional to people actually looking at the app.
+      if (document.visibilityState === "hidden") {
+        return;
+      }
       void refresh();
     }, POLL_INTERVAL_MS);
 
@@ -174,9 +271,13 @@ export function NotificationProvider({
       }
 
       mutationEpoch.current += 1;
-      // Bell preview is unread-only — remove immediately on mark-read.
+      // Keep the row as history; only flip unread → read.
       setNotifications((current) =>
-        current.filter((notification) => notification.id !== id),
+        current.map((notification) =>
+          notification.id === id
+            ? { ...notification, read: true }
+            : notification,
+        ),
       );
       setUnreadCount((current) => Math.max(0, current - 1));
       if (target.href !== undefined) {
@@ -206,8 +307,11 @@ export function NotificationProvider({
     }
 
     mutationEpoch.current += 1;
-    // Bell preview is unread-only — clear the list on mark-all-read.
-    setNotifications([]);
+    setNotifications((current) =>
+      current.map((notification) =>
+        notification.read ? notification : { ...notification, read: true },
+      ),
+    );
     setUnreadCount(0);
     setUnreadActionUrls([]);
 
@@ -219,6 +323,45 @@ export function NotificationProvider({
       void refresh();
     }
   }, [refresh]);
+
+  React.useEffect(() => {
+    if (!hasLoadedOnce.current) {
+      return;
+    }
+
+    if (!hasPrimedIncomingToasts.current) {
+      seenNotificationIds.current = new Set(
+        notifications.map((notification) => notification.id),
+      );
+      hasPrimedIncomingToasts.current = true;
+      return;
+    }
+
+    const incoming = notifications.filter(
+      (notification) =>
+        !notification.read && !seenNotificationIds.current.has(notification.id),
+    );
+
+    for (const notification of notifications) {
+      seenNotificationIds.current.add(notification.id);
+    }
+
+    if (
+      incoming.length === 0 ||
+      document.visibilityState !== "visible" ||
+      pathname.startsWith("/notifications")
+    ) {
+      return;
+    }
+
+    for (const notification of incomingNotificationsToAnnounce(incoming)) {
+      showIncomingNotificationToast(notification, {
+        onOpen: () => {
+          void markAsRead(notification.id);
+        },
+      });
+    }
+  }, [markAsRead, notifications, pathname]);
 
   const value = React.useMemo(
     () => ({

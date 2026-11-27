@@ -1,4 +1,8 @@
-import { navigationConfig } from "@/src/config/navigation.config";
+import {
+  matchNavItemPrefix,
+  navigationConfig,
+  type NavItem,
+} from "@/src/config/navigation.config";
 
 export type BreadcrumbCrumb = {
   label: string;
@@ -8,11 +12,15 @@ export type BreadcrumbCrumb = {
 
 const STATIC_SEGMENT_LABELS: Record<string, string> = {
   access: "Users and roles",
+  ach: "ACH",
   allowances: "Allowances",
   amend: "Amend",
   renew: "Renew",
+  banks: "Banks & routing",
+  receive: "Bulk receive",
   appraisals: "Appraisals",
   assignments: "Assignments",
+  assets: "Assets",
   audit: "Audit trail",
   balances: "Balances",
   chart: "Chart",
@@ -23,7 +31,9 @@ const STATIC_SEGMENT_LABELS: Record<string, string> = {
   documents: "Documents",
   edit: "Edit",
   employees: "Employees",
+  "export-profiles": "Export profiles",
   expiring: "Expiring",
+  institutions: "Financial institutions",
   "job-description": "Job description",
   "job-descriptions": "Job descriptions",
   leave: "Leave",
@@ -34,15 +44,19 @@ const STATIC_SEGMENT_LABELS: Record<string, string> = {
   "numbering-sequences": "Numbering sequences",
   organization: "Organization",
   payroll: "Payroll",
+  paysheet: "Paysheet",
   payslip: "Payslip",
+  payslips: "Payslips",
   people: "Employees",
+  board: "Board",
   positions: "Positions",
   print: "Print",
+  runs: "Pay runs",
   qualifications: "Qualifications",
   reporting: "Reporting lines",
   reports: "Reports",
   roles: "Roles",
-  settings: "Domain settings",
+  settings: "Settings",
   structure: "Organization",
   "team-documents": "Team documents",
   training: "Training",
@@ -50,12 +64,18 @@ const STATIC_SEGMENT_LABELS: Record<string, string> = {
   users: "Users",
   workflow: "Workflow",
   email: "System email",
+  paye: "PAYE",
+  nis: "NIS",
+  "class-z": "Class Z",
+  health: "Health Surcharge",
+  templates: "Letter templates",
 };
 
 /** When an opaque id follows this segment, use this label for the id crumb. */
 const ENTITY_LABEL_BY_PARENT: Record<string, string> = {
   allowances: "Allowance",
   appraisals: "Appraisal",
+  assets: "Asset",
   contracts: "Contract",
   departments: "Department",
   documents: "Document",
@@ -74,12 +94,14 @@ const ENTITY_LABEL_BY_PARENT: Record<string, string> = {
 const NEW_LABEL_BY_PARENT: Record<string, string> = {
   allowances: "New allowance",
   appraisals: "New appraisal",
+  assets: "New asset",
   assignments: "New assignment",
   contracts: "New contract",
   credentials: "New credential",
   departments: "New department",
   documents: "New document",
-  employees: "New employee",
+  employees: "New person",
+  board: "New board member",
   "job-descriptions": "New job description",
   leave: "Request leave",
   positions: "New position",
@@ -98,6 +120,14 @@ const HIDDEN_SEGMENTS = new Set([
   "users",
   "allowances",
 ]);
+
+/** Full-path labels that override the generic segment label. */
+const PATH_LABELS: Record<string, string> = {
+  "/administration/settings": "Advanced settings",
+};
+
+/** Intermediate paths with no page of their own. */
+const HIDDEN_PATHS = new Set(["/administration/notifications"]);
 
 const ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$|^c[a-z0-9]{20,}$|^[a-z0-9]{20,}$/i;
@@ -130,7 +160,9 @@ function labelForSegment(
   return STATIC_SEGMENT_LABELS[segment] ?? titleCaseSegment(segment);
 }
 
-function resolveNavRoot(pathname: string) {
+function resolveNavRoot(
+  pathname: string,
+): { item: NavItem; prefix: string } | null {
   const items = navigationConfig.flatMap((section) => section.items);
 
   // Keep all /people/* routes under the Employees root so nested modules
@@ -138,24 +170,16 @@ function resolveNavRoot(pathname: string) {
   if (pathname === "/people" || pathname.startsWith("/people/")) {
     const peopleItem = items.find((item) => item.href === "/people");
     if (peopleItem) {
-      return peopleItem;
+      return { item: peopleItem, prefix: "/people" };
     }
   }
 
   const match = items
-    .filter((item) => {
-      if (item.href === "/") {
-        return false;
-      }
-
-      const prefix = item.matchPrefix ?? item.href;
-      return pathname.startsWith(prefix);
+    .flatMap((item) => {
+      const prefix = matchNavItemPrefix(item, pathname);
+      return prefix ? [{ item, prefix }] : [];
     })
-    .sort((a, b) => {
-      const aLen = (a.matchPrefix ?? a.href).length;
-      const bLen = (b.matchPrefix ?? b.href).length;
-      return bLen - aLen;
-    })[0];
+    .sort((a, b) => b.prefix.length - a.prefix.length)[0];
 
   return match ?? null;
 }
@@ -174,17 +198,17 @@ export function resolveBreadcrumb(pathname: string): BreadcrumbCrumb[] {
     { label: "Dashboard", href: "/", current: false },
   ];
 
-  const navRoot = resolveNavRoot(pathname);
+  const resolvedRoot = resolveNavRoot(pathname);
+  const navRoot = resolvedRoot?.item ?? null;
 
   let index = 0;
 
-  if (navRoot) {
-    const rootPath = navRoot.matchPrefix ?? navRoot.href;
-    const rootSegments = rootPath.split("/").filter(Boolean);
+  if (resolvedRoot) {
+    const rootSegments = resolvedRoot.prefix.split("/").filter(Boolean);
     crumbs.push({
-      label: navRoot.title,
-      href: navRoot.href,
-      current: pathname === navRoot.href,
+      label: resolvedRoot.item.title,
+      href: resolvedRoot.item.href,
+      current: pathname === resolvedRoot.item.href,
     });
     index = rootSegments.length;
   }
@@ -197,7 +221,7 @@ export function resolveBreadcrumb(pathname: string): BreadcrumbCrumb[] {
     const href = `/${segments.slice(0, index + 1).join("/")}`;
     const isLast = index === segments.length - 1;
 
-    if (HIDDEN_SEGMENTS.has(segment) && !isLast) {
+    if ((HIDDEN_SEGMENTS.has(segment) || HIDDEN_PATHS.has(href)) && !isLast) {
       index += 1;
       continue;
     }
@@ -212,7 +236,7 @@ export function resolveBreadcrumb(pathname: string): BreadcrumbCrumb[] {
       continue;
     }
 
-    const label = labelForSegment(segment, parentSegment);
+    const label = PATH_LABELS[href] ?? labelForSegment(segment, parentSegment);
 
     crumbs.push({
       label,

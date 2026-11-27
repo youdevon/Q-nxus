@@ -2,8 +2,10 @@ import type { LucideIcon } from "lucide-react";
 import {
   CalendarDays,
   FileSignature,
+  FileText,
   FolderOpen,
-  ScrollText,
+  Gift,
+  Package,
   UserRound,
   Wallet,
 } from "lucide-react";
@@ -22,8 +24,8 @@ export type MeSectionNavItem = {
 };
 
 /**
- * My Profile hamburger destinations — in-page section navigation for `/me/*`.
- * Not the People workspace menu.
+ * My Profile section destinations — used for header icon resolution.
+ * Primary navigation is `meProfileTabs`.
  */
 export const meSectionNavItems: readonly MeSectionNavItem[] = [
   {
@@ -34,18 +36,18 @@ export const meSectionNavItems: readonly MeSectionNavItem[] = [
     anyOf: ["people.profile.view_own"],
   },
   {
-    title: "Documents",
-    href: "/me/documents",
-    description: "Letters, credentials, and training",
-    icon: FolderOpen,
+    title: "Job description",
+    href: "/me/job-description",
+    description: "Current job description for your position",
+    icon: FileText,
     anyOf: ["people.profile.view_own"],
     requiresEmployeeFile: true,
   },
   {
-    title: "Qualifications",
-    href: "/me/qualifications",
-    description: "Qualifications on your employee file",
-    icon: ScrollText,
+    title: "Documents",
+    href: "/me/documents",
+    description: "Letters, qualifications, credentials, and training",
+    icon: FolderOpen,
     anyOf: ["people.profile.view_own"],
     requiresEmployeeFile: true,
   },
@@ -55,6 +57,21 @@ export const meSectionNavItems: readonly MeSectionNavItem[] = [
     description: "Your employment contracts",
     icon: FileSignature,
     anyOf: ["people.profile.view_own"],
+  },
+  {
+    title: "Gratuity",
+    href: "/me/gratuity",
+    description: "Contract-end gratuity estimates and payments",
+    icon: Gift,
+    anyOf: ["people.profile.view_own"],
+  },
+  {
+    title: "Assets",
+    href: "/me/assets",
+    description: "Hardware currently assigned to you",
+    icon: Package,
+    anyOf: ["people.profile.view_own"],
+    requiresEmployeeFile: true,
   },
   {
     title: "Leave",
@@ -98,6 +115,14 @@ export function filterMeSectionNavItems(
 export function isMeSectionActive(pathname: string, href: string): boolean {
   if (href === "/me") {
     return pathname === "/me";
+  }
+  if (href === "/me/documents") {
+    return (
+      pathname === "/me/documents" ||
+      pathname.startsWith("/me/documents/") ||
+      pathname === "/me/qualifications" ||
+      pathname.startsWith("/me/qualifications/")
+    );
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }

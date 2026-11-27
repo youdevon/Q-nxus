@@ -1,16 +1,18 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getAuditRequestMetadata } from "@/src/lib/audit-request-metadata";
+import { ConcurrentChangeError, assertClaimed } from "@/src/lib/db-concurrency";
 import {
+  employeeStorageFolderLabel,
   resolveStoredFileAbsolutePath,
   storeUploadedFile,
 } from "@/src/lib/stored-file";
 import { requireActor } from "@/src/modules/auth/data/get-user-capabilities";
 import { getSessionContext } from "@/src/modules/auth/data/get-session-context";
+import { getSessionOrganizationId } from "@/src/modules/auth/lib/organization-scope";
 import {
   bothSignaturesComplete,
   canActivateContract,
@@ -27,11 +29,22 @@ import {
 } from "@/src/modules/hr/lib/contract-workflow-settings";
 import { activateEmploymentContractInTransaction } from "@/src/modules/hr/services/activate-employment-contract";
 import { syncAssignedEmployeeAccessRoles } from "@/src/modules/hr/services/assign-employee-to-position";
+import { revalidatePathsAfterContractActivate } from "@/src/modules/hr/lib/revalidate-after-contract-activate";
+import {
+  notifyContractActivated,
+  notifyContractDecision,
+  notifyContractPendingApproval,
+  notifyContractReadyToActivate,
+  notifyContractSignatureNeeded,
+} from "@/src/modules/hr/services/notify-contract-lifecycle";
 
 export type ContractLifecycleState = {
   status: "idle" | "error" | "success";
   message: string;
 };
+
+const CONTRACT_CHANGED_MESSAGE =
+  "This contract was just updated by someone else. Refresh to see its current status.";
 
 function textValue(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -39,20 +52,20 @@ function textValue(formData: FormData, key: string): string {
 }
 
 function revalidateContractPaths(employeeId: string, contractId: string) {
-  revalidatePath("/people");
-  revalidatePath(`/people/employees/${employeeId}`);
-  revalidatePath(`/people/employees/${employeeId}/contracts`);
-  revalidatePath(`/people/employees/${employeeId}/contracts/${contractId}`);
-  revalidatePath(`/people/employees/${employeeId}/documents`);
-  revalidatePath("/contracts");
-  revalidatePath("/me");
-  revalidatePath("/me/contracts");
-  revalidatePath("/people/leave/balances");
+  revalidatePathsAfterContractActivate(employeeId, contractId);
 }
 
 async function loadContractForLifecycle(contractId: string) {
-  return prisma.employmentContract.findUnique({
-    where: { id: contractId },
+  const organizationId = await getSessionOrganizationId();
+  if (!organizationId) {
+    return null;
+  }
+
+  return prisma.employmentContract.findFirst({
+    where: {
+      id: contractId,
+      employee: { organizationId },
+    },
     select: {
       id: true,
       employeeId: true,
@@ -118,6 +131,21 @@ export async function submitEmploymentContract(
 
   try {
     await prisma.$transaction(async (transaction) => {
+      const claimed = await transaction.employmentContract.updateMany({
+        where: { id: contractId, status: contract.status },
+        data:
+          workflow.mode === "FINAL_APPROVER_POSITION" &&
+          workflow.finalApproverPositionId
+            ? { status: "PENDING_APPROVAL" }
+            : {
+                // Auto-approve (PEOPLE_MANAGE_AUTO) → APPROVED until first signature.
+                status: "APPROVED",
+                approvedAt: new Date(),
+                approvedByUserId: actor.actor.userId,
+              },
+      });
+      assertClaimed(claimed, CONTRACT_CHANGED_MESSAGE);
+
       if (
         workflow.mode === "FINAL_APPROVER_POSITION" &&
         workflow.finalApproverPositionId
@@ -128,21 +156,6 @@ export async function submitEmploymentContract(
             stepNumber: 1,
             approverPositionId: workflow.finalApproverPositionId,
             status: "PENDING",
-          },
-        });
-
-        await transaction.employmentContract.update({
-          where: { id: contractId },
-          data: { status: "PENDING_APPROVAL" },
-        });
-      } else {
-        // Auto-approve (PEOPLE_MANAGE_AUTO) → APPROVED until first signature.
-        await transaction.employmentContract.update({
-          where: { id: contractId },
-          data: {
-            status: "APPROVED",
-            approvedAt: new Date(),
-            approvedByUserId: actor.actor.userId,
           },
         });
       }
@@ -163,9 +176,43 @@ export async function submitEmploymentContract(
     });
 
     revalidateContractPaths(contract.employeeId, contractId);
+
+    const employeePayload = {
+      employeeNumber: contract.employee.employeeNumber,
+      firstName: contract.employee.firstName,
+      lastName: contract.employee.lastName,
+      userId: contract.employee.user?.id ?? null,
+    };
+
+    if (
+      workflow.mode === "FINAL_APPROVER_POSITION" &&
+      workflow.finalApproverPositionId
+    ) {
+      await notifyContractPendingApproval({
+        organizationId: contract.employee.organizationId,
+        contractId,
+        employeeId: contract.employeeId,
+        employee: employeePayload,
+        actorUserId: actor.actor.userId,
+        approverPositionId: workflow.finalApproverPositionId,
+      });
+    } else {
+      await notifyContractSignatureNeeded({
+        organizationId: contract.employee.organizationId,
+        contractId,
+        employeeId: contract.employeeId,
+        employee: employeePayload,
+        missingParty: "both",
+        actorUserId: actor.actor.userId,
+      });
+    }
+
     return { status: "success", message: "Contract submitted." };
   } catch (error) {
     unstable_rethrow(error);
+    if (error instanceof ConcurrentChangeError) {
+      return { status: "error", message: error.message };
+    }
     console.error(error);
     return { status: "error", message: "Unable to submit the contract." };
   }
@@ -202,6 +249,19 @@ export async function decideEmploymentContract(
 
   try {
     await prisma.$transaction(async (transaction) => {
+      const claimed = await transaction.employmentContract.updateMany({
+        where: { id: contractId, status: contract.status },
+        data:
+          decision === "REJECT"
+            ? { status: "DRAFT" }
+            : {
+                status: "APPROVED",
+                approvedAt: new Date(),
+                approvedByUserId: actor.actor.userId,
+              },
+      });
+      assertClaimed(claimed, CONTRACT_CHANGED_MESSAGE);
+
       if (pendingStep) {
         await transaction.employmentContractApprovalStep.update({
           where: { id: pendingStep.id },
@@ -210,22 +270,6 @@ export async function decideEmploymentContract(
             approverUserId: actor.actor.userId,
             decidedAt: new Date(),
             decisionComment: comment,
-          },
-        });
-      }
-
-      if (decision === "REJECT") {
-        await transaction.employmentContract.update({
-          where: { id: contractId },
-          data: { status: "DRAFT" },
-        });
-      } else {
-        await transaction.employmentContract.update({
-          where: { id: contractId },
-          data: {
-            status: "APPROVED",
-            approvedAt: new Date(),
-            approvedByUserId: actor.actor.userId,
           },
         });
       }
@@ -247,6 +291,34 @@ export async function decideEmploymentContract(
     });
 
     revalidateContractPaths(contract.employeeId, contractId);
+
+    const employeePayload = {
+      employeeNumber: contract.employee.employeeNumber,
+      firstName: contract.employee.firstName,
+      lastName: contract.employee.lastName,
+      userId: contract.employee.user?.id ?? null,
+    };
+
+    await notifyContractDecision({
+      organizationId: contract.employee.organizationId,
+      contractId,
+      employeeId: contract.employeeId,
+      employee: employeePayload,
+      decision: decision as "APPROVE" | "REJECT",
+      actorUserId: actor.actor.userId,
+    });
+
+    if (decision === "APPROVE") {
+      await notifyContractSignatureNeeded({
+        organizationId: contract.employee.organizationId,
+        contractId,
+        employeeId: contract.employeeId,
+        employee: employeePayload,
+        missingParty: "both",
+        actorUserId: actor.actor.userId,
+      });
+    }
+
     return {
       status: "success",
       message:
@@ -254,6 +326,9 @@ export async function decideEmploymentContract(
     };
   } catch (error) {
     unstable_rethrow(error);
+    if (error instanceof ConcurrentChangeError) {
+      return { status: "error", message: error.message };
+    }
     console.error(error);
     return { status: "error", message: "Unable to record the decision." };
   }
@@ -301,15 +376,18 @@ export async function signEmploymentContract(
       return { status: "error", message: "Employee has already accepted." };
     }
 
-    await prisma.$transaction(async (transaction) => {
-      await transaction.employmentContract.update({
-        where: { id: contractId },
+    const signed = await prisma.$transaction(async (transaction) => {
+      const claimed = await transaction.employmentContract.updateMany({
+        where: { id: contractId, employeeSignedAt: null },
         data: {
           employeeSignedAt: new Date(),
           status: statusAfterSignatureStarted(contract.status),
           signedDate: new Date(),
         },
       });
+      if (claimed.count === 0) {
+        return false;
+      }
 
       await transaction.auditEvent.create({
         data: {
@@ -325,7 +403,11 @@ export async function signEmploymentContract(
           clientHostName: metadata.clientHostName,
         },
       });
+      return true;
     });
+    if (!signed) {
+      return { status: "error", message: "Employee has already accepted." };
+    }
   } else if (party === "org") {
     const actor = await requireActor("contracts.manage", "people.manage");
     if (!actor.ok) {
@@ -339,14 +421,17 @@ export async function signEmploymentContract(
       };
     }
 
-    await prisma.$transaction(async (transaction) => {
-      await transaction.employmentContract.update({
-        where: { id: contractId },
+    const signed = await prisma.$transaction(async (transaction) => {
+      const claimed = await transaction.employmentContract.updateMany({
+        where: { id: contractId, orgSignedAt: null },
         data: {
           orgSignedAt: new Date(),
           status: statusAfterSignatureStarted(contract.status),
         },
       });
+      if (claimed.count === 0) {
+        return false;
+      }
 
       await transaction.auditEvent.create({
         data: {
@@ -362,12 +447,72 @@ export async function signEmploymentContract(
           clientHostName: metadata.clientHostName,
         },
       });
+      return true;
     });
+    if (!signed) {
+      return { status: "error", message: "Organization has already signed." };
+    }
   } else {
     return { status: "error", message: "Select employee or organization." };
   }
 
   revalidateContractPaths(contract.employeeId, contractId);
+
+  const refreshed = await prisma.employmentContract.findUnique({
+    where: { id: contractId },
+    select: {
+      employeeSignedAt: true,
+      orgSignedAt: true,
+    },
+  });
+  const employeePayload = {
+    employeeNumber: contract.employee.employeeNumber,
+    firstName: contract.employee.firstName,
+    lastName: contract.employee.lastName,
+    userId: contract.employee.user?.id ?? null,
+  };
+  const actorUserId = session.user.id;
+
+  const workflowSetting = await prisma.domainSetting.findFirst({
+    where: {
+      organizationId: contract.employee.organizationId,
+      settingCode: CONTRACT_WORKFLOW_SETTING_CODE,
+    },
+    select: { value: true },
+  });
+  const workflow = parseContractWorkflowSettings(workflowSetting?.value);
+
+  if (
+    refreshed &&
+    bothSignaturesComplete({
+      employeeSignedAt: refreshed.employeeSignedAt,
+      orgSignedAt: refreshed.orgSignedAt,
+      requireDualSignature: workflow.requireDualSignature,
+    })
+  ) {
+    await notifyContractReadyToActivate({
+      organizationId: contract.employee.organizationId,
+      contractId,
+      employeeId: contract.employeeId,
+      employee: employeePayload,
+      actorUserId,
+    });
+  } else if (refreshed) {
+    const missingParty = !refreshed.employeeSignedAt
+      ? "employee"
+      : !refreshed.orgSignedAt
+        ? "org"
+        : "both";
+    await notifyContractSignatureNeeded({
+      organizationId: contract.employee.organizationId,
+      contractId,
+      employeeId: contract.employeeId,
+      employee: employeePayload,
+      missingParty,
+      actorUserId,
+    });
+  }
+
   return { status: "success", message: "Signature recorded." };
 }
 
@@ -444,6 +589,25 @@ export async function activateEmploymentContract(
       }
     }
 
+    revalidateContractPaths(contract.employeeId, contractId);
+    // Payroll roster / readiness / payslip covered by revalidateContractPaths
+
+    if (result.historical) {
+      return {
+        status: "success",
+        message:
+          "Historical contract recorded as expired. It did not become the current contract or create leave balances.",
+      };
+    }
+
+    if (result.scheduled) {
+      return {
+        status: "success",
+        message:
+          "Contract scheduled. It becomes current on its start date; the in-force period and salary stay on the current term until then.",
+      };
+    }
+
     let payrollMessage = "";
     try {
       const { syncPayrollReadinessAfterContractActivate } = await import(
@@ -469,9 +633,18 @@ export async function activateEmploymentContract(
       );
     }
 
-    revalidateContractPaths(contract.employeeId, contractId);
-    revalidatePath(`/people/employees/${contract.employeeId}`);
-    revalidatePath(`/payroll/employees/${contract.employeeId}`);
+    await notifyContractActivated({
+      contractId,
+      employeeId: contract.employeeId,
+      employee: {
+        employeeNumber: contract.employee.employeeNumber,
+        firstName: contract.employee.firstName,
+        lastName: contract.employee.lastName,
+        userId: contract.employee.user?.id ?? null,
+      },
+      actorUserId: actor.actor.userId,
+    });
+
     return {
       status: "success",
       message: `Contract activated.${payrollMessage}`,
@@ -479,6 +652,18 @@ export async function activateEmploymentContract(
   } catch (error) {
     unstable_rethrow(error);
     console.error(error);
+
+    if (
+      error instanceof Error &&
+      error.message.startsWith("CONTRACT_PERIOD_OVERLAP:")
+    ) {
+      const label = error.message.slice("CONTRACT_PERIOD_OVERLAP:".length);
+      return {
+        status: "error",
+        message: `This period overlaps contract ${label}. Activate a non-overlapping term, or amend the existing contract in place.`,
+      };
+    }
+
     return { status: "error", message: "Unable to activate the contract." };
   }
 }
@@ -500,8 +685,13 @@ export async function uploadEmploymentContractDocument(
     return { status: "error", message: "Choose a PDF or document to upload." };
   }
 
-  const contract = await prisma.employmentContract.findUnique({
-    where: { id: contractId },
+  const organizationId = await getSessionOrganizationId();
+  if (!organizationId) {
+    return { status: "error", message: "No organization is associated with this session." };
+  }
+
+  const contract = await prisma.employmentContract.findFirst({
+    where: { id: contractId, employee: { organizationId } },
     select: {
       id: true,
       employeeId: true,
@@ -511,6 +701,8 @@ export async function uploadEmploymentContractDocument(
         select: {
           organizationId: true,
           employeeNumber: true,
+          firstName: true,
+          lastName: true,
           fileFrozenAt: true,
         },
       },
@@ -531,7 +723,8 @@ export async function uploadEmploymentContractDocument(
   const previousStorageKey = contract.documentStorageKey;
   const previousStoredFileId = contract.storedFileId;
   const metadata = await getAuditRequestMetadata(formData);
-  const storageKey = `employee-file/${contract.employeeId}/contracts/${contractId}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80)}`;
+  const employeeFolder = employeeStorageFolderLabel(contract.employee);
+  const storageKey = `employee-file/${employeeFolder}/contracts/${contractId}-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80)}`;
 
   try {
     const stored = await storeUploadedFile({

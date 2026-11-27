@@ -1,7 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { FileSignature, Save } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FileSignature, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +25,12 @@ import {
   createEmploymentContract,
   type EmploymentContractFormState,
 } from "@/src/modules/hr/actions/create-employment-contract";
+import {
+  calculateProbationEndFromDays,
+  calculateProbationEndFromPreset,
+  inferProbationPreset,
+  type ProbationDurationPreset,
+} from "@/src/modules/hr/lib/contract-probation";
 import type { ContractLeaveEntitlementDefault } from "@/src/modules/hr/data/get-contract-leave-entitlement-defaults";
 import type { EmployeeFormDepartment } from "@/src/modules/hr/data/get-employee-form-data";
 import type {
@@ -30,13 +38,35 @@ import type {
   EmploymentContractProfile,
   AllowanceCategoryRecord,
 } from "@/src/modules/hr/data/get-employment-contracts";
-import { calculateContractGratuityEstimate } from "@/src/modules/hr/services/calculate-contract-gratuity";
+import type { AttachableJobDescriptionOption } from "@/src/modules/hr/data/get-job-descriptions";
+import { formatJobDescriptionOptionLabel } from "@/src/modules/hr/lib/attached-job-description";
+import {
+  defaultJobDescriptionSelection,
+  groupAttachableJobDescriptions,
+  isManualJobDescriptionSelection,
+  MANUAL_JOB_DESCRIPTION_VALUE,
+} from "@/src/modules/hr/lib/contract-job-description";
+import {
+  calculateContractGratuity,
+  type GratuityPolicyInput,
+} from "@/src/modules/payroll/lib/calculate-gratuity";
 import { calculateContractLeaveEntitlementDays } from "@/src/modules/hr/lib/contract-leave-entitlement";
+import {
+  appendDepartmentOption,
+  appendPositionToDepartments,
+  toStructureDepartments,
+  type CreatedDepartmentEntity,
+  type CreatedPositionEntity,
+} from "@/src/modules/hr/lib/department-position-options";
 import {
   isNonEmployeePayee,
   suggestedContractTypeForCategory,
   workforceCategoryBadgeLabel,
 } from "@/src/modules/hr/lib/workforce-category";
+import {
+  DepartmentStructureDialog,
+  PositionStructureDialog,
+} from "@/src/modules/hr/components/organization-structure-dialogs";
 import {
   ContractAllowanceEditor,
   type ContractAllowanceInput,
@@ -47,7 +77,7 @@ const initialState: EmploymentContractFormState = {
   message: "",
 };
 
-export type EmploymentContractFormMode = "create" | "amend" | "renew";
+export type EmploymentContractFormMode = "create" | "amend" | "renew" | "edit";
 
 type StartDateMode = "hire" | "specific";
 
@@ -104,6 +134,13 @@ function formatLeaveDays(value: number): string {
   return String(Number(value.toFixed(2)));
 }
 
+function labelContractChangeType(value: string): string {
+  return value
+    .replaceAll("_", " ")
+    .toLowerCase()
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
 function previewLeaveDays(
   rule: ContractLeaveEntitlementDefault | undefined,
   startDate: string,
@@ -127,16 +164,32 @@ function previewLeaveDays(
   }
 }
 
+function departmentIdForPosition(
+  departments: EmployeeFormDepartment[],
+  nextPositionId: string,
+) {
+  return resolveInitialDepartmentId(departments, null, nextPositionId);
+}
+
 function resolveInitialDepartmentId(
   departments: EmployeeFormDepartment[],
   departmentId: string | null,
   positionId: string | null,
+  preferBoardDepartment = false,
 ): string {
   if (departmentId) {
     return departmentId;
   }
 
   if (!positionId) {
+    if (preferBoardDepartment) {
+      const boardDepartment = departments.find((department) =>
+        /board/i.test(department.name),
+      );
+      if (boardDepartment) {
+        return boardDepartment.id;
+      }
+    }
     return "";
   }
 
@@ -154,22 +207,30 @@ export function EmploymentContractForm({
   sourceContract,
   allowanceCategories,
   leaveEntitlementDefaults = [],
-  departments = [],
+  departments: initialDepartments = [],
+  jobDescriptions = [],
   mode = "create",
+  gratuityPolicy,
 }: {
   history: EmployeeContractHistory;
   sourceContract?: EmploymentContractProfile | null;
   allowanceCategories: AllowanceCategoryRecord[];
   leaveEntitlementDefaults?: ContractLeaveEntitlementDefault[];
   departments?: EmployeeFormDepartment[];
+  jobDescriptions?: AttachableJobDescriptionOption[];
   mode?: EmploymentContractFormMode;
+  /** Org policy from Payroll → Settings → Gratuity (rate + tax). */
+  gratuityPolicy: GratuityPolicyInput;
 }) {
+  const router = useRouter();
   const resolvedMode: EmploymentContractFormMode =
     mode === "create" && sourceContract ? "amend" : mode;
 
   const isAmendment = resolvedMode === "amend";
   const isRenewal = resolvedMode === "renew";
+  const isEdit = resolvedMode === "edit";
   const isFollowOn = isAmendment || isRenewal;
+  const isInPlaceEdit = isEdit;
 
   const renewalDefaults =
     isRenewal && sourceContract ? resolveRenewalDefaults(sourceContract) : null;
@@ -189,6 +250,7 @@ export function EmploymentContractForm({
   const categoryLabel = workforceCategoryBadgeLabel(
     history.employee.workforceCategory,
   );
+  const isBoardMember = history.employee.workforceCategory === "BOARD";
 
   const [state, action, pending] = useActionState(
     createEmploymentContract,
@@ -198,16 +260,43 @@ export function EmploymentContractForm({
     "activate",
   );
 
+  const [departments, setDepartments] = useState(initialDepartments);
+  const [departmentDialogOpen, setDepartmentDialogOpen] = useState(false);
+  const [positionDialogOpen, setPositionDialogOpen] = useState(false);
+
   const [departmentId, setDepartmentId] = useState(() =>
     resolveInitialDepartmentId(
-      departments,
-      history.employee.departmentId,
-      history.employee.positionId,
+      initialDepartments,
+      isInPlaceEdit || isFollowOn
+        ? null
+        : history.employee.departmentId,
+      isInPlaceEdit || isFollowOn
+        ? (sourceContract?.positionId ?? history.employee.positionId)
+        : history.employee.positionId,
+      isBoardMember,
     ),
   );
   const [positionId, setPositionId] = useState(
-    history.employee.positionId ?? "",
+    isInPlaceEdit || isFollowOn
+      ? (sourceContract?.positionId ?? history.employee.positionId ?? "")
+      : (history.employee.positionId ?? ""),
   );
+  const [jobDescriptionId, setJobDescriptionId] = useState(
+    defaultJobDescriptionSelection(
+      jobDescriptions,
+      isInPlaceEdit || isFollowOn
+        ? (sourceContract?.positionId ?? history.employee.positionId ?? "")
+        : (history.employee.positionId ?? ""),
+      sourceContract?.jobDescriptionId ?? null,
+    ),
+  );
+  const [manualJobTitle, setManualJobTitle] = useState(
+    sourceContract?.jobTitle ?? history.employee.positionTitle ?? "",
+  );
+
+  useEffect(() => {
+    setDepartments(initialDepartments);
+  }, [initialDepartments]);
 
   const [gratuityEligible, setGratuityEligible] = useState(
     sourceContract?.gratuityEligible ?? false,
@@ -243,14 +332,30 @@ export function EmploymentContractForm({
       );
     },
   );
+  // Renew starts a new term — do not copy the prior probation end.
+  const initialProbationEnd =
+    isInPlaceEdit || isAmendment
+      ? (sourceContract?.probationEndDate ?? "")
+      : "";
+  const [probationPreset, setProbationPreset] = useState<ProbationDurationPreset>(
+    () =>
+      inferProbationPreset(
+        renewalDefaults?.startDate ??
+          sourceContract?.startDate ??
+          createDefaults?.startDate ??
+          "",
+        initialProbationEnd || null,
+      ),
+  );
+  const [probationEndDate, setProbationEndDate] = useState(initialProbationEnd);
+  const [probationCustomDays, setProbationCustomDays] = useState("");
+
   const [baseSalary, setBaseSalary] = useState(
     sourceContract?.baseSalary ?? "",
   );
   const [gratuityRate, setGratuityRate] = useState(
-    sourceContract?.gratuityRate ?? "20",
-  );
-  const [gratuityTaxRate, setGratuityTaxRate] = useState(
-    sourceContract?.gratuityTaxRate ?? "25",
+    sourceContract?.gratuityRate ??
+      String(gratuityPolicy.defaultRatePercent ?? ""),
   );
 
   const [allowances, setAllowances] = useState<ContractAllowanceInput[]>(
@@ -339,8 +444,50 @@ export function EmploymentContractForm({
     }
   }
 
+  function applyProbationFromPreset(
+    nextStartDate: string,
+    preset: ProbationDurationPreset,
+    customDays = probationCustomDays,
+  ) {
+    if (preset === "none" || !nextStartDate) {
+      setProbationEndDate("");
+      return;
+    }
+
+    if (preset === "custom") {
+      const days = Number.parseInt(customDays, 10);
+      if (Number.isInteger(days) && days > 0) {
+        setProbationEndDate(
+          calculateProbationEndFromDays(nextStartDate, days) ?? "",
+        );
+      }
+      return;
+    }
+
+    setProbationEndDate(
+      calculateProbationEndFromPreset(nextStartDate, preset) ?? "",
+    );
+  }
+
+  function handleProbationPresetChange(value: string) {
+    const preset = value as ProbationDurationPreset;
+    setProbationPreset(preset);
+    if (preset === "none") {
+      setProbationCustomDays("");
+      setProbationEndDate("");
+      return;
+    }
+    applyProbationFromPreset(startDate, preset);
+  }
+
+  function handleProbationCustomDaysChange(value: string) {
+    setProbationCustomDays(value);
+    applyProbationFromPreset(startDate, "custom", value);
+  }
+
   function handleStartDateChange(value: string) {
     setStartDate(value);
+    applyProbationFromPreset(value, probationPreset);
 
     if (contractPeriod === "custom" || !value) {
       syncLeaveDayDefaults(value, endDate);
@@ -390,24 +537,21 @@ export function EmploymentContractForm({
   }
 
   const gratuityEstimate = useMemo(() => {
-    if (
-      !gratuityEligible ||
-      !startDate ||
-      !endDate ||
-      !baseSalary ||
-      !gratuityRate
-    ) {
+    if (!gratuityEligible || !startDate || !endDate || !baseSalary) {
       return null;
     }
 
     try {
-      return calculateContractGratuityEstimate({
+      return calculateContractGratuity({
         startDate: new Date(`${startDate}T00:00:00.000Z`),
         endDate: new Date(`${endDate}T00:00:00.000Z`),
         baseSalary,
         allowances,
-        gratuityRate,
-        gratuityTaxRate,
+        ratePercent:
+          gratuityRate !== ""
+            ? gratuityRate
+            : gratuityPolicy.defaultRatePercent,
+        policy: gratuityPolicy,
       });
     } catch {
       return null;
@@ -419,7 +563,7 @@ export function EmploymentContractForm({
     baseSalary,
     allowances,
     gratuityRate,
-    gratuityTaxRate,
+    gratuityPolicy,
   ]);
 
   useEffect(() => {
@@ -438,7 +582,9 @@ export function EmploymentContractForm({
     ? "RENEWAL"
     : isAmendment
       ? "AMENDMENT"
-      : null;
+      : isInPlaceEdit
+        ? (sourceContract?.changeType ?? "INITIAL")
+        : null;
 
   const positionsForDepartment = useMemo(
     () =>
@@ -447,15 +593,116 @@ export function EmploymentContractForm({
     [departmentId, departments],
   );
 
+  const structureDepartments = useMemo(
+    () => toStructureDepartments(departments),
+    [departments],
+  );
+
   const selectedPosition = positionsForDepartment.find(
     (position) => position.id === positionId,
   );
+  const selectedJobDescription = jobDescriptions.find(
+    (option) => option.id === jobDescriptionId,
+  );
+  const isManualJobTitle = isManualJobDescriptionSelection(jobDescriptionId);
+  const jobDescriptionGroups = useMemo(
+    () => groupAttachableJobDescriptions(jobDescriptions, positionId),
+    [jobDescriptions, positionId],
+  );
+  const newJobDescriptionHref = positionId
+    ? `/people/structure/positions/${positionId}/job-descriptions/new`
+    : "/people/structure/job-descriptions";
+
+  function applyJobDescriptionId(nextJobDescriptionId: string) {
+    setJobDescriptionId(nextJobDescriptionId);
+
+    if (isManualJobDescriptionSelection(nextJobDescriptionId)) {
+      if (!manualJobTitle && selectedPosition?.title) {
+        setManualJobTitle(selectedPosition.title);
+      }
+      return;
+    }
+
+    const option = jobDescriptions.find(
+      (item) => item.id === nextJobDescriptionId,
+    );
+    if (!option) {
+      return;
+    }
+
+    setManualJobTitle(option.title);
+    if (option.positionId !== positionId) {
+      const nextDepartmentId = departmentIdForPosition(
+        departments,
+        option.positionId,
+      );
+      if (nextDepartmentId) {
+        setDepartmentId(nextDepartmentId);
+      }
+      setPositionId(option.positionId);
+    }
+  }
+
+  function handleDepartmentCreated(
+    entityId?: string,
+    createdEntity?: CreatedDepartmentEntity | { id: string; name?: string },
+  ) {
+    if (!entityId || !createdEntity?.name) {
+      return;
+    }
+
+    setDepartments((current) =>
+      appendDepartmentOption(current, {
+        id: createdEntity.id,
+        name: createdEntity.name!,
+      }),
+    );
+    setDepartmentId(entityId);
+    setPositionId("");
+    setJobDescriptionId("");
+    setManualJobTitle("");
+    router.refresh();
+  }
+
+  function handlePositionCreated(
+    entityId?: string,
+    createdEntity?: CreatedPositionEntity | {
+      id: string;
+      title?: string;
+      departmentId?: string;
+    },
+  ) {
+    if (
+      !entityId ||
+      !createdEntity?.title ||
+      !createdEntity.departmentId
+    ) {
+      return;
+    }
+
+    const created = {
+      id: createdEntity.id,
+      title: createdEntity.title,
+      departmentId: createdEntity.departmentId,
+    };
+
+    setDepartments((current) => appendPositionToDepartments(current, created));
+    setDepartmentId(created.departmentId);
+    setPositionId(entityId);
+    setJobDescriptionId(
+      defaultJobDescriptionSelection(jobDescriptions, entityId),
+    );
+    setManualJobTitle(created.title);
+    router.refresh();
+  }
 
   const pageTitle = isRenewal
     ? "Renew Employment Contract"
     : isAmendment
       ? "Amend Employment Contract"
-      : "New Employment Contract";
+      : isInPlaceEdit
+        ? "Edit Employment Contract"
+        : "New Employment Contract";
 
   const cancelHref = sourceContract
     ? `/people/employees/${employee.id}/contracts/${sourceContract.id}`
@@ -469,12 +716,29 @@ export function EmploymentContractForm({
       })
     : null;
 
+  const lockedChangeTypeLabel = isRenewal
+    ? "Renewal"
+    : isAmendment
+      ? "Amendment"
+      : isInPlaceEdit
+        ? labelContractChangeType(sourceContract?.changeType ?? "INITIAL")
+        : null;
+
   return (
+    <>
     <form action={action}>
       <PageShell>
       <input type="hidden" name="employeeId" value={employee.id} />
       <input type="hidden" name="employeeUpdatedAt" value={employee.updatedAt} />
       <input type="hidden" name="positionId" value={positionId} />
+      <input type="hidden" name="jobDescriptionId" value={jobDescriptionId} />
+      {!isManualJobTitle ? (
+        <input
+          type="hidden"
+          name="jobTitle"
+          value={selectedJobDescription?.title ?? ""}
+        />
+      ) : null}
 
       {sourceContract && (
         <input
@@ -483,6 +747,10 @@ export function EmploymentContractForm({
           value={sourceContract.id}
         />
       )}
+
+      {isInPlaceEdit ? (
+        <input type="hidden" name="formMode" value="edit" />
+      ) : null}
 
       {lockedChangeType ? (
         <input type="hidden" name="changeType" value={lockedChangeType} />
@@ -496,40 +764,53 @@ export function EmploymentContractForm({
         backLabel="Contracts"
         actions={
           <FormPageActions cancelHref={cancelHref}>
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={pending}
-              onClick={() => setSaveIntent("draft")}
-            >
-              <Save />
-              {pending && saveIntent === "draft" ? "Saving…" : "Save draft"}
-            </Button>
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={pending}
-              onClick={() => setSaveIntent("submit")}
-            >
-              <FileSignature />
-              {pending && saveIntent === "submit"
-                ? "Submitting…"
-                : "Submit for approval"}
-            </Button>
-            <Button
-              type="submit"
-              disabled={pending}
-              onClick={() => setSaveIntent("activate")}
-            >
-              <Save />
-              {pending && saveIntent === "activate"
-                ? "Activating…"
-                : isRenewal
-                  ? "Save & activate renewal"
-                  : isAmendment
-                    ? "Save & activate amendment"
-                    : "Save & activate"}
-            </Button>
+            {isInPlaceEdit ? (
+              <Button
+                type="submit"
+                disabled={pending}
+                onClick={() => setSaveIntent("activate")}
+              >
+                <Save />
+                {pending ? "Saving…" : "Save changes"}
+              </Button>
+            ) : (
+              <>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setSaveIntent("draft")}
+                >
+                  <Save />
+                  {pending && saveIntent === "draft" ? "Saving…" : "Save draft"}
+                </Button>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setSaveIntent("submit")}
+                >
+                  <FileSignature />
+                  {pending && saveIntent === "submit"
+                    ? "Submitting…"
+                    : "Submit for approval"}
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={pending}
+                  onClick={() => setSaveIntent("activate")}
+                >
+                  <Save />
+                  {pending && saveIntent === "activate"
+                    ? "Activating…"
+                    : isRenewal
+                      ? "Save & activate renewal"
+                      : isAmendment
+                        ? "Save & activate amendment"
+                        : "Save & activate"}
+                </Button>
+              </>
+            )}
           </FormPageActions>
         }
       />
@@ -541,9 +822,16 @@ export function EmploymentContractForm({
       )}
 
       {isAmendment && sourceWasCollected ? (
-        <div className="border-y border-amber-500/40 bg-amber-500/5 py-3 text-sm text-amber-900 dark:text-amber-200">
+        <div className="border-y border-warning/40 bg-warning/10 py-3 text-sm text-warning-foreground dark:text-warning">
           The employee already collected the previous version of this contract.
           This amendment creates a new version after collection.
+        </div>
+      ) : null}
+
+      {isInPlaceEdit ? (
+        <div className="border-y border-border/70 bg-muted/20 py-3 text-sm text-muted-foreground">
+          Changes update this contract record in place. Status, collection, and
+          signatures are preserved.
         </div>
       ) : null}
 
@@ -578,7 +866,9 @@ export function EmploymentContractForm({
             <Input
               id="contractNumber"
               name="contractNumber"
-              defaultValue=""
+              defaultValue={
+                isInPlaceEdit ? (sourceContract?.contractNumber ?? "") : ""
+              }
               className="mt-2 font-mono"
             />
           </div>
@@ -640,15 +930,27 @@ export function EmploymentContractForm({
             <div>
               <p className="text-sm font-medium">Contract action</p>
               <p className="mt-2 text-sm">
-                {isRenewal ? "Renewal" : "Amendment"}
+                {lockedChangeTypeLabel ?? (isRenewal ? "Renewal" : "Amendment")}
               </p>
             </div>
           )}
 
           <div>
-            <label htmlFor="departmentId" className="text-sm font-medium">
-              Department
-            </label>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="departmentId" className="text-sm font-medium">
+                {isBoardMember ? "Board body" : "Department"}
+              </label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-auto px-2 py-1 text-xs"
+                onClick={() => setDepartmentDialogOpen(true)}
+              >
+                <Plus />
+                Add department
+              </Button>
+            </div>
             <select
               id="departmentId"
               value={departmentId}
@@ -666,27 +968,76 @@ export function EmploymentContractForm({
                     ? positionId
                     : (nextPositions[0]?.id ?? ""),
                 );
+                if (
+                  !nextPositions.some((position) => position.id === positionId)
+                ) {
+                  setJobDescriptionId(
+                    defaultJobDescriptionSelection(
+                      jobDescriptions,
+                      nextPositions[0]?.id ?? "",
+                    ),
+                  );
+                }
               }}
               className="mt-2 flex h-9 w-full border border-input bg-transparent px-3 text-sm"
               required
             >
-              <option value="">Select department</option>
+              <option value="">
+                {departments.length === 0
+                  ? "No departments yet — add one"
+                  : isBoardMember
+                    ? "Select Board of Directors"
+                    : "Select department"}
+              </option>
               {departments.map((department) => (
                 <option key={department.id} value={department.id}>
                   {department.name}
                 </option>
               ))}
             </select>
+            {isBoardMember ? (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Use Board of Directors (or create it), then choose Chairman,
+                Deputy Chairman, or Director.
+              </p>
+            ) : null}
           </div>
 
           <div>
-            <label htmlFor="positionSelect" className="text-sm font-medium">
-              Position
-            </label>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="positionSelect" className="text-sm font-medium">
+                {isBoardMember ? "Board role" : "Position"}
+              </label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-auto px-2 py-1 text-xs"
+                disabled={!departmentId}
+                onClick={() => setPositionDialogOpen(true)}
+              >
+                <Plus />
+                Add new position
+              </Button>
+            </div>
             <select
               id="positionSelect"
               value={positionId}
-              onChange={(event) => setPositionId(event.target.value)}
+              onChange={(event) => {
+                const nextPositionId = event.target.value;
+                setPositionId(nextPositionId);
+                const nextJobDescriptionId = defaultJobDescriptionSelection(
+                  jobDescriptions,
+                  nextPositionId,
+                );
+                setJobDescriptionId(nextJobDescriptionId);
+                const nextPosition = positionsForDepartment.find(
+                  (position) => position.id === nextPositionId,
+                );
+                if (isManualJobDescriptionSelection(nextJobDescriptionId)) {
+                  setManualJobTitle(nextPosition?.title ?? "");
+                }
+              }}
               className="mt-2 flex h-9 w-full border border-input bg-transparent px-3 text-sm"
               required
               disabled={!departmentId || positionsForDepartment.length === 0}
@@ -695,8 +1046,10 @@ export function EmploymentContractForm({
                 {!departmentId
                   ? "Select a department first"
                   : positionsForDepartment.length === 0
-                    ? "No positions in this department"
-                    : "Select position"}
+                    ? "No positions — add one"
+                    : isBoardMember
+                      ? "Select board role"
+                      : "Select position"}
               </option>
               {positionsForDepartment.map((position) => (
                 <option key={position.id} value={position.id}>
@@ -707,15 +1060,102 @@ export function EmploymentContractForm({
             <p className="mt-1 text-xs text-muted-foreground">
               {selectedPosition
                 ? positionId === employee.positionId
-                  ? "Uses the employee’s current organizational assignment."
-                  : "Saving will attach the employee to this position (same assignment path as Organization)."
-                : "Choose the catalog Position — job title is taken from it, not free text."}
+                  ? isBoardMember
+                    ? "Uses the current board role assignment."
+                    : "Uses the employee’s current organizational assignment."
+                  : isBoardMember
+                    ? "Saving will assign this board role on activation."
+                    : "Saving will attach the employee to this position (same assignment path as Organization)."
+                : isBoardMember
+                  ? "Choose Chairman, Deputy Chairman, Director — or add a new board role."
+                  : "Choose the catalog position. The job title comes from the job description you attach."}
             </p>
             {state.fieldErrors?.positionId ? (
               <FieldError>{state.fieldErrors.positionId}</FieldError>
             ) : null}
             {state.fieldErrors?.jobTitle ? (
               <FieldError>{state.fieldErrors.jobTitle}</FieldError>
+            ) : null}
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <label htmlFor="jobDescriptionSelect" className="text-sm font-medium">
+                Job description
+              </label>
+              <Button
+                nativeButton={false}
+                variant="ghost"
+                size="sm"
+                className="h-auto px-2 py-1 text-xs"
+                render={<Link href={newJobDescriptionHref} />}
+              >
+                <Plus />
+                Add job description
+              </Button>
+            </div>
+            <select
+              id="jobDescriptionSelect"
+              value={jobDescriptionId}
+              onChange={(event) => applyJobDescriptionId(event.target.value)}
+              className="mt-2 flex h-9 w-full border border-input bg-transparent px-3 text-sm"
+              disabled={!positionId}
+            >
+              <option value="">
+                {positionId
+                  ? "No job description attached"
+                  : "Select a position first"}
+              </option>
+              <option value={MANUAL_JOB_DESCRIPTION_VALUE}>
+                Add a job title until a job description is available
+              </option>
+              {jobDescriptionGroups.forPosition.length > 0 ? (
+                <optgroup label="For this position">
+                  {jobDescriptionGroups.forPosition.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {formatJobDescriptionOptionLabel(option)}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {jobDescriptionGroups.other.length > 0 ? (
+                <optgroup label="Other job descriptions">
+                  {jobDescriptionGroups.other.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {formatJobDescriptionOptionLabel(option)}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </select>
+            {isManualJobTitle ? (
+              <div className="mt-3">
+                <FieldLabel htmlFor="jobTitle">Job title</FieldLabel>
+                <Input
+                  id="jobTitle"
+                  name="jobTitle"
+                  value={manualJobTitle}
+                  onChange={(event) => setManualJobTitle(event.target.value)}
+                  placeholder={
+                    selectedPosition?.title || "Enter the job title"
+                  }
+                  className="mt-2"
+                />
+                <FieldHint>
+                  This title is saved as a job description for the position so
+                  it can be chosen again, and it becomes the employee’s profile
+                  title for this contract.
+                </FieldHint>
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {selectedJobDescription
+                  ? `Attached for this contract period as ${selectedJobDescription.title}. The same description can be used by more than one employee.`
+                  : "Choose a catalog job description, or add a job title until one is available."}
+              </p>
+            )}
+            {state.fieldErrors?.jobDescriptionId ? (
+              <FieldError>{state.fieldErrors.jobDescriptionId}</FieldError>
             ) : null}
           </div>
 
@@ -843,7 +1283,7 @@ export function EmploymentContractForm({
                 {nonEmployeePayee
                   ? "Required engagement end. Closing the contract drops the payee from active payroll."
                   : isCustomPeriod
-                    ? "Required for leave balances and gratuity estimates."
+                    ? "Required for leave balances and gratuity estimates. If the end date is already in the past, Save & activate records it as expired history without becoming current."
                     : "Auto-calculated from the start date and period. Choose Custom to edit."}
               </p>
             )}
@@ -1001,7 +1441,11 @@ export function EmploymentContractForm({
               min="0.01"
               max="2"
               step="0.01"
-              defaultValue="1"
+              defaultValue={
+                isInPlaceEdit || isFollowOn
+                  ? (sourceContract?.fte ?? "1")
+                  : "1"
+              }
               className="mt-2"
             />
             <FieldHint>Full-time equivalent (1.0 = full time).</FieldHint>
@@ -1018,20 +1462,117 @@ export function EmploymentContractForm({
               min="0"
               max="168"
               step="0.25"
+              defaultValue={
+                isInPlaceEdit || isFollowOn
+                  ? (sourceContract?.standardHoursPerWeek ?? "")
+                  : ""
+              }
               className="mt-2"
             />
           </div>
 
-          <div>
-            <label htmlFor="probationEndDate" className="text-sm font-medium">
-              Probation end date
+          <div className="md:col-span-2">
+            <label htmlFor="probationPreset" className="text-sm font-medium">
+              Probation period
             </label>
-            <Input
-              id="probationEndDate"
-              name="probationEndDate"
-              type="date"
-              className="mt-2"
-            />
+            <select
+              id="probationPreset"
+              className="mt-2 flex h-9 w-full max-w-md border border-input bg-transparent px-3 text-sm"
+              value={probationPreset}
+              onChange={(event) =>
+                handleProbationPresetChange(event.target.value)
+              }
+            >
+              <option value="none">No probation</option>
+              <option value="1M">1 month</option>
+              <option value="3M">3 months</option>
+              <option value="6M">6 months</option>
+              <option value="custom">Custom</option>
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Optional. When probation ends the contract continues unless you
+              close it. Alerts notify HR before the end date.
+            </p>
+            {probationPreset === "custom" ? (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="probationCustomDays"
+                    className="text-sm font-medium"
+                  >
+                    Custom length (days)
+                  </label>
+                  <Input
+                    id="probationCustomDays"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={probationCustomDays}
+                    onChange={(event) =>
+                      handleProbationCustomDaysChange(event.target.value)
+                    }
+                    className="mt-2"
+                    placeholder="e.g. 90"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="probationEndDate"
+                    className="text-sm font-medium"
+                  >
+                    Probation end date
+                  </label>
+                  <Input
+                    id="probationEndDate"
+                    name="probationEndDate"
+                    type="date"
+                    value={probationEndDate}
+                    min={startDate || undefined}
+                    max={endDate || undefined}
+                    onChange={(event) => {
+                      setProbationEndDate(event.target.value);
+                      setProbationPreset(
+                        event.target.value
+                          ? inferProbationPreset(startDate, event.target.value)
+                          : "none",
+                      );
+                    }}
+                    className="mt-2"
+                  />
+                </div>
+              </div>
+            ) : probationPreset !== "none" ? (
+              <div className="mt-3 max-w-md">
+                <label
+                  htmlFor="probationEndDate"
+                  className="text-sm font-medium"
+                >
+                  Probation end date
+                </label>
+                <Input
+                  id="probationEndDate"
+                  name="probationEndDate"
+                  type="date"
+                  value={probationEndDate}
+                  min={startDate || undefined}
+                  max={endDate || undefined}
+                  onChange={(event) => {
+                    setProbationEndDate(event.target.value);
+                    setProbationPreset(
+                      event.target.value
+                        ? inferProbationPreset(startDate, event.target.value)
+                        : "none",
+                    );
+                  }}
+                  className="mt-2"
+                />
+              </div>
+            ) : (
+              <input type="hidden" name="probationEndDate" value="" />
+            )}
+            {state.fieldErrors?.probationEndDate ? (
+              <FieldError>{state.fieldErrors.probationEndDate}</FieldError>
+            ) : null}
           </div>
 
           <div>
@@ -1044,6 +1585,13 @@ export function EmploymentContractForm({
               type="number"
               min="0"
               step="1"
+              defaultValue={
+                isInPlaceEdit || isFollowOn
+                  ? (sourceContract?.noticePeriodDays != null
+                      ? String(sourceContract.noticePeriodDays)
+                      : "")
+                  : ""
+              }
               className="mt-2"
             />
           </div>
@@ -1056,6 +1604,11 @@ export function EmploymentContractForm({
               id="signedDate"
               name="signedDate"
               type="date"
+              defaultValue={
+                isInPlaceEdit
+                  ? (sourceContract?.signedDate?.slice(0, 10) ?? "")
+                  : ""
+              }
               className="mt-2"
             />
           </div>
@@ -1067,7 +1620,11 @@ export function EmploymentContractForm({
             <Input
               id="documentReference"
               name="documentReference"
-              defaultValue=""
+              defaultValue={
+                isInPlaceEdit || isFollowOn
+                  ? (sourceContract?.documentReference ?? "")
+                  : ""
+              }
               className="mt-2"
             />
           </div>
@@ -1135,36 +1692,24 @@ export function EmploymentContractForm({
                   required
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Percentage of eligible contract earnings (base salary +
-                  gratuity-included allowances).
+                  Percentage of base salary over the contract term. Defaults from
+                  org policy ({Number(gratuityPolicy.defaultRatePercent)}%) —
+                  change under Payroll → Settings → Gratuity. Allowances are not
+                  included.
                 </p>
               </div>
 
-              <div>
-                <label
-                  htmlFor="gratuityTaxRate"
-                  className="text-sm font-medium"
-                >
-                  Gratuity tax rate
-                </label>
-                <Input
-                  id="gratuityTaxRate"
-                  name="gratuityTaxRate"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={gratuityTaxRate}
-                  onChange={(event) => setGratuityTaxRate(event.target.value)}
-                  className="mt-2"
-                  required
-                />
-              </div>
+              {/* Flat tax rate removed from UI — tax comes from org GratuityPolicy. */}
+              <input type="hidden" name="gratuityTaxRate" value="" />
 
               <div className="md:col-span-2 border-t border-border pt-5">
-                <p className="text-sm font-medium">Estimated gratuity</p>
+                <p className="text-sm font-medium">Gratuity breakdown</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Eligible earnings = base salary × contract months. Gross =
+                  eligible × rate. Tax and net use the org gratuity policy.
+                </p>
                 {gratuityEstimate ? (
-                  <div className="mt-3 grid gap-4 sm:grid-cols-2 md:grid-cols-4">
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
                     <div>
                       <p className="text-xs text-muted-foreground">
                         Contract months
@@ -1175,7 +1720,7 @@ export function EmploymentContractForm({
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">
-                        Eligible earnings
+                        Eligible gross earnings
                       </p>
                       <p className="mt-1 text-sm font-semibold">
                         {formatMoney(gratuityEstimate.estimatedGrossEarnings, {
@@ -1185,7 +1730,7 @@ export function EmploymentContractForm({
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">
-                        Gross gratuity
+                        Gross gratuity ({gratuityEstimate.ratePercent}%)
                       </p>
                       <p className="mt-1 text-sm font-semibold">
                         {formatMoney(gratuityEstimate.estimatedGrossGratuity, {
@@ -1195,7 +1740,17 @@ export function EmploymentContractForm({
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">
-                        Net gratuity
+                        Government tax
+                      </p>
+                      <p className="mt-1 text-sm font-semibold">
+                        {formatMoney(gratuityEstimate.estimatedTax, {
+                          currency,
+                        })}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        Employee receives (after tax)
                       </p>
                       <p className="mt-1 text-sm font-semibold">
                         {formatMoney(gratuityEstimate.estimatedNetGratuity, {
@@ -1206,9 +1761,8 @@ export function EmploymentContractForm({
                   </div>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Enter start date, end date, salary, and rates to preview the
-                    estimate. Mark allowances as included in gratuity to add
-                    them to the base.
+                    Enter start date, end date, salary, and rate to preview the
+                    estimate. Gratuity uses base salary only (not allowances).
                   </p>
                 )}
               </div>
@@ -1222,7 +1776,11 @@ export function EmploymentContractForm({
             <Textarea
               id="notes"
               name="notes"
-              defaultValue={isFollowOn ? (sourceContract?.notes ?? "") : ""}
+              defaultValue={
+                isFollowOn || isInPlaceEdit
+                  ? (sourceContract?.notes ?? "")
+                  : ""
+              }
               rows={4}
               className="mt-2"
             />
@@ -1231,5 +1789,20 @@ export function EmploymentContractForm({
       </section>
       </PageShell>
     </form>
+
+    <DepartmentStructureDialog
+      open={departmentDialogOpen}
+      onOpenChange={setDepartmentDialogOpen}
+      onSuccess={handleDepartmentCreated}
+    />
+
+    <PositionStructureDialog
+      open={positionDialogOpen}
+      onOpenChange={setPositionDialogOpen}
+      departments={structureDepartments}
+      defaultDepartmentId={departmentId}
+      onSuccess={handlePositionCreated}
+    />
+    </>
   );
 }

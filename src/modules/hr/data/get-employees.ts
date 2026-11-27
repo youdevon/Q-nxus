@@ -4,15 +4,134 @@ import {
   Prisma,
 } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getSessionOrganizationId } from "@/src/modules/auth/lib/organization-scope";
+import { directoryTextSearchWhere } from "@/src/modules/hr/lib/employee-directory-search";
 import {
   employeeDirectoryOrderBy,
   parseEmployeeDirectorySort,
   type EmployeeDirectorySortField,
   type EmployeeDirectorySortOrder,
 } from "@/src/modules/hr/lib/employee-directory-sort";
-import { parseWorkforceCategory } from "@/src/modules/hr/lib/workforce-category";
+import {
+  DIRECTORY_SEARCH_MIN_LENGTH,
+  parseDirectoryWorkforceSearch,
+  parseWorkforceCategory,
+} from "@/src/modules/hr/lib/workforce-category";
+import {
+  attachedJobDescriptionTitle,
+  currentActiveJobDescriptionTitleSelect,
+  resolveEmployeePositionTitle,
+} from "@/src/modules/hr/lib/employee-position";
+import { liveEmploymentContractWhere } from "@/src/modules/hr/services/expire-ended-employment-contracts";
 
 const PAGE_SIZE = 25;
+
+const directoryEmployeeSelect = {
+  id: true,
+  employeeNumber: true,
+  firstName: true,
+  middleName: true,
+  lastName: true,
+  preferredName: true,
+  workEmail: true,
+  phone: true,
+  workforceCategory: true,
+  employmentStatus: true,
+  employmentType: true,
+  hireDate: true,
+  department: {
+    select: {
+      id: true,
+      name: true,
+    },
+  },
+  position: {
+    select: {
+      id: true,
+      title: true,
+      jobDescriptions: currentActiveJobDescriptionTitleSelect,
+    },
+  },
+  assignments: {
+    where: { isCurrent: true },
+    take: 1,
+    select: {
+      jobDescription: { select: { title: true } },
+      position: { select: { title: true } },
+    },
+  },
+  contracts: {
+    where: liveEmploymentContractWhere,
+    take: 1,
+    select: {
+      jobTitle: true,
+      jobDescription: { select: { title: true } },
+    },
+  },
+};
+
+function toDirectoryItem(employee: {
+  id: string;
+  employeeNumber: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  preferredName: string | null;
+  workEmail: string | null;
+  phone: string | null;
+  workforceCategory: string;
+  employmentStatus: string;
+  employmentType: string;
+  hireDate: Date;
+  department: { id: string; name: string } | null;
+  position: {
+    id: string;
+    title: string;
+    jobDescriptions: { title: string }[];
+  } | null;
+  assignments: Array<{
+    jobDescription: { title: string } | null;
+    position: { title: string } | null;
+  }>;
+  contracts: Array<{
+    jobTitle: string;
+    jobDescription: { title: string } | null;
+  }>;
+}): EmployeeDirectoryItem {
+  const title = resolveEmployeePositionTitle({
+    jobDescriptionTitle: attachedJobDescriptionTitle({
+      contractTitle: employee.contracts[0]?.jobDescription?.title,
+      assignmentTitle: employee.assignments[0]?.jobDescription?.title,
+      positionTitle: employee.position?.jobDescriptions[0]?.title,
+    }),
+    assignmentPositionTitle: employee.assignments[0]?.position?.title,
+    positionTitle: employee.position?.title,
+    contractJobTitle: employee.contracts[0]?.jobTitle,
+  });
+
+  return {
+    id: employee.id,
+    employeeNumber: employee.employeeNumber,
+    firstName: employee.firstName,
+    middleName: employee.middleName,
+    lastName: employee.lastName,
+    preferredName: employee.preferredName,
+    workEmail: employee.workEmail,
+    phone: employee.phone,
+    workforceCategory: employee.workforceCategory,
+    employmentStatus: employee.employmentStatus,
+    employmentType: employee.employmentType,
+    hireDate: employee.hireDate.toISOString(),
+    department: employee.department,
+    position:
+      employee.position || title
+        ? {
+            id: employee.position?.id ?? employee.id,
+            title: title ?? employee.position?.title ?? "",
+          }
+        : null,
+  };
+}
 
 export type EmployeeDirectoryFilters = {
   query?: string;
@@ -64,6 +183,9 @@ export type EmployeeDirectoryData = {
   }[];
   summary: {
     active: number;
+    total: number;
+    employees: number;
+    boardMembers: number;
   };
 };
 
@@ -83,14 +205,10 @@ export function isEmployeeDirectoryListing(
 export async function getEmployees(
   filters: EmployeeDirectoryFilters,
 ): Promise<EmployeeDirectoryData> {
-  const organization = await prisma.organization.findFirst({
-    orderBy: {
-      createdAt: "asc",
-    },
-    select: {
-      id: true,
-    },
-  });
+  const __sessionOrganizationId = await getSessionOrganizationId();
+  const organization = __sessionOrganizationId
+    ? { id: __sessionOrganizationId }
+    : null;
 
   const { sort, order } = parseEmployeeDirectorySort(filters);
 
@@ -107,6 +225,9 @@ export async function getEmployees(
       departments: [],
       summary: {
         active: 0,
+        total: 0,
+        employees: 0,
+        boardMembers: 0,
       },
     };
   }
@@ -118,6 +239,9 @@ export async function getEmployees(
       : 1;
 
   const query = filters.query?.trim();
+  const search = query ? parseDirectoryWorkforceSearch(query) : null;
+  const queryText = search?.text ?? "";
+  const queryCategory = search?.category ?? null;
 
   const validStatus = Object.values(EmploymentStatus).includes(
     filters.status as EmploymentStatus,
@@ -152,95 +276,28 @@ export async function getEmployees(
       ? {
           workforceCategory: validWorkforceCategory,
         }
-      : {}),
+      : queryCategory
+        ? {
+            workforceCategory: queryCategory,
+          }
+        : {}),
     ...(filters.departmentId
       ? {
           departmentId: filters.departmentId,
         }
       : {}),
-    ...(query
-      ? {
-          OR: [
-            {
-              employeeNumber: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-            {
-              firstName: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-            {
-              middleName: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-            {
-              lastName: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-            {
-              preferredName: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-            {
-              workEmail: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-            {
-              personalEmail: {
-                contains: query,
-                mode: "insensitive",
-              },
-            },
-          ],
-        }
-      : {}),
+    ...(queryText ? directoryTextSearchWhere(queryText) : {}),
   };
 
-  const [employees, total, departments, active] = await Promise.all([
+  const [employees, total, departments, active, categoryCounts] =
+    await Promise.all([
     listing
       ? prisma.employee.findMany({
           where,
           orderBy: employeeDirectoryOrderBy(sort, order),
           skip: (page - 1) * PAGE_SIZE,
           take: PAGE_SIZE,
-          select: {
-            id: true,
-            employeeNumber: true,
-            firstName: true,
-            middleName: true,
-            lastName: true,
-            preferredName: true,
-            workEmail: true,
-            phone: true,
-            workforceCategory: true,
-            employmentStatus: true,
-            employmentType: true,
-            hireDate: true,
-            department: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
-            position: {
-              select: {
-                id: true,
-                title: true,
-              },
-            },
-          },
+          select: directoryEmployeeSelect,
         })
       : Promise.resolve([]),
 
@@ -271,16 +328,30 @@ export async function getEmployees(
         employmentStatus: EmploymentStatus.ACTIVE,
       },
     }),
+
+    prisma.employee.groupBy({
+      by: ["workforceCategory"],
+      where: {
+        organizationId: organization.id,
+        isArchived: false,
+      },
+      _count: { _all: true },
+    }),
   ]);
 
+  const employeesCount =
+    categoryCounts.find((row) => row.workforceCategory === "EMPLOYEE")?._count
+      ._all ?? 0;
+  const boardMembersCount =
+    categoryCounts.find((row) => row.workforceCategory === "BOARD")?._count
+      ._all ?? 0;
+  const totalPeople = categoryCounts.reduce(
+    (sum, row) => sum + row._count._all,
+    0,
+  );
+
   return {
-    employees: employees.map((employee) => ({
-      ...employee,
-      workforceCategory: employee.workforceCategory,
-      employmentStatus: employee.employmentStatus,
-      employmentType: employee.employmentType,
-      hireDate: employee.hireDate.toISOString(),
-    })),
+    employees: employees.map(toDirectoryItem),
     total,
     page,
     pageSize: PAGE_SIZE,
@@ -291,6 +362,50 @@ export async function getEmployees(
     departments,
     summary: {
       active,
+      total: totalPeople,
+      employees: employeesCount,
+      boardMembers: boardMembersCount,
     },
   };
+}
+
+const LIVE_SEARCH_LIMIT = 25;
+
+/**
+ * Lightweight partial search for the People directory typeahead.
+ * Matches number, names, emails, position, and department.
+ */
+export async function searchEmployeeDirectoryLive(
+  query: string,
+): Promise<EmployeeDirectoryItem[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < DIRECTORY_SEARCH_MIN_LENGTH) {
+    return [];
+  }
+
+  const __sessionOrganizationId = await getSessionOrganizationId();
+    const organization = __sessionOrganizationId
+      ? { id: __sessionOrganizationId }
+      : null;
+
+  if (!organization) {
+    return [];
+  }
+
+  const search = parseDirectoryWorkforceSearch(trimmed);
+  const employees = await prisma.employee.findMany({
+    where: {
+      organizationId: organization.id,
+      isArchived: false,
+      ...(search.category
+        ? { workforceCategory: search.category }
+        : {}),
+      ...(search.text ? directoryTextSearchWhere(search.text) : {}),
+    },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+    take: LIVE_SEARCH_LIMIT,
+    select: directoryEmployeeSelect,
+  });
+
+  return employees.map(toDirectoryItem);
 }

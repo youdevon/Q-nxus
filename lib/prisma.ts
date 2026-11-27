@@ -1,5 +1,9 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
+import {
+  resolveDatabasePoolConfig,
+  resolveDatabaseTransactionOptions,
+} from "@/src/lib/database-pool-config";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -15,8 +19,23 @@ if (!connectionString) {
   );
 }
 
+if (process.env.NODE_ENV === "production") {
+  const url = connectionString.toLowerCase();
+  const sslOk =
+    url.includes("sslmode=require") ||
+    url.includes("sslmode=verify-full") ||
+    url.includes("sslmode=verify-ca") ||
+    url.includes("ssl=true");
+  if (!sslOk && process.env.DATABASE_SSL_ALLOW_INSECURE !== "true") {
+    throw new Error(
+      "Production DATABASE_URL must enable TLS (e.g. sslmode=require). Set DATABASE_SSL_ALLOW_INSECURE=true only as an explicit escape hatch.",
+    );
+  }
+}
+
 const adapter = new PrismaPg({
   connectionString,
+  ...resolveDatabasePoolConfig(),
 });
 
 /**
@@ -28,15 +47,24 @@ const PRISMA_SCHEMA_CANARY = [
   Prisma.EmployeeScalarFieldEnum.birNumber,
   Prisma.EmployeeScalarFieldEnum.idType,
   Prisma.EmployeeScalarFieldEnum.idNumber,
+  Prisma.PositionJobDescriptionScalarFieldEnum.subDepartment,
+  Prisma.PositionJobDescriptionScalarFieldEnum.workingConditions,
+  Prisma.PositionScalarFieldEnum.subDepartmentId,
+  Prisma.PositionScalarFieldEnum.headOfDepartmentPositionId,
+  Prisma.EmploymentContractScalarFieldEnum.jobDescriptionId,
+  Prisma.UserRoleScalarFieldEnum.createdAt,
 ].join("|");
 
 function createPrismaClient() {
   return new PrismaClient({
     adapter,
+    transactionOptions: resolveDatabaseTransactionOptions(),
     log:
-      process.env.NODE_ENV === "development"
-        ? ["query", "error", "warn"]
-        : ["error"],
+      process.env.NODE_ENV !== "development"
+        ? ["error"]
+        : process.env.PRISMA_LOG_QUERIES === "true"
+          ? ["query", "error", "warn"]
+          : ["error", "warn"],
   });
 }
 
@@ -55,16 +83,18 @@ function hasExpectedDelegates(client: PrismaClient): boolean {
 }
 
 const cached = globalForPrisma.prisma;
+// Production bundles carry separate copies of this module (pages, route
+// handlers, instrumentation), each with its own PrismaClient class; without
+// sharing via globalThis every copy opens its own DATABASE_POOL_MAX pool.
 const canReuseCachedClient =
   Boolean(cached) &&
-  globalForPrisma.prismaClientCtor === PrismaClient &&
   globalForPrisma.prismaSchemaCanary === PRISMA_SCHEMA_CANARY &&
-  hasExpectedDelegates(cached!);
+  (process.env.NODE_ENV === "production" ||
+    (globalForPrisma.prismaClientCtor === PrismaClient &&
+      hasExpectedDelegates(cached!)));
 
 export const prisma = canReuseCachedClient ? cached! : createPrismaClient();
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-  globalForPrisma.prismaClientCtor = PrismaClient;
-  globalForPrisma.prismaSchemaCanary = PRISMA_SCHEMA_CANARY;
-}
+globalForPrisma.prisma = prisma;
+globalForPrisma.prismaClientCtor = PrismaClient;
+globalForPrisma.prismaSchemaCanary = PRISMA_SCHEMA_CANARY;

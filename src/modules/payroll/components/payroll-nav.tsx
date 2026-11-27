@@ -6,10 +6,13 @@ import {
   BarChart3,
   CalendarRange,
   CircleDollarSign,
+  Gift,
   Landmark,
   Users,
 } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+import { UI_MOTION } from "@/src/config/ui-typography";
 import { useAuth } from "@/src/modules/auth/context/auth-provider";
 
 const payrollAccess = ["payroll.view", "payroll.setup", "payroll.manage"] as const;
@@ -34,8 +37,14 @@ const items = [
     anyOf: payrollAccess,
   },
   {
+    title: "Gratuity",
+    href: "/payroll/gratuity",
+    icon: Gift,
+    anyOf: payrollAccess,
+  },
+  {
     title: "Reports",
-    href: "/payroll/reports",
+    href: "/reports",
     icon: BarChart3,
     anyOf: payrollAccess,
   },
@@ -73,12 +82,13 @@ export function PayrollNav() {
           <Link
             key={item.href}
             href={item.href}
-            className={[
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition-colors",
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm",
+              UI_MOTION.control,
               active
-                ? "bg-muted font-medium text-foreground"
-                : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-            ].join(" ")}
+                ? cn(UI_MOTION.tabActive, "font-medium")
+                : UI_MOTION.tabIdle,
+            )}
           >
             <Icon className="size-3.5 shrink-0" />
             {item.title}

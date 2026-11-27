@@ -18,12 +18,18 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormPageActions } from "@/src/components/layout/page-actions";
 import { PageHeader } from "@/src/components/layout/page-header";
+import {
+  HubEmptyState,
+  HubMetricGrid,
+  HubMetricTile,
+} from "@/src/components/layout/hub-ui";
 import { AdministrationNav } from "./administration-nav";
 import {
   saveDomainSettings,
   type DomainSettingsFormState,
 } from "@/src/modules/admin/actions/save-domain-settings";
 import type { DomainSettingRecord } from "@/src/modules/admin/data/get-domain-settings";
+import { pageShellClassName } from "@/src/components/layout/page-shell";
 
 type DomainSettingsFormProps = {
   settings: DomainSettingRecord[];
@@ -199,15 +205,15 @@ export function DomainSettingsForm({ settings }: DomainSettingsFormProps) {
   return (
     <form
       action={formAction}
-      className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 p-4 md:p-6 lg:p-8"
+      className={pageShellClassName("lg")}
     >
       <AdministrationNav />
 
       <PageHeader
-        title="Domain Settings"
-        description="Manage shared Organization and module configuration values, effective dates and operational status."
+        title="Advanced Settings"
+        description="Raw key/value configuration for advanced use — values, effective dates, and status. Prefer the dedicated pages in Settings where one exists."
         backHref="/administration/settings"
-        backLabel="Settings"
+        backLabel="Advanced settings"
         actions={
           <FormPageActions cancelHref="/administration/settings">
             <Button type="submit" disabled={isPending}>
@@ -231,49 +237,32 @@ export function DomainSettingsForm({ settings }: DomainSettingsFormProps) {
         </div>
       )}
 
-      <section aria-labelledby="settings-summary-heading">
-        <h2
-          id="settings-summary-heading"
-          className="mb-3 text-sm font-semibold tracking-wide uppercase"
-        >
-          Settings summary
-        </h2>
-
-        <div className="grid grid-cols-2 gap-x-8 md:grid-cols-4">
-          <div>
-            <p className="text-xs text-muted-foreground">Total settings</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
-              {settings.length}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-muted-foreground">Modules</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
-              {Object.keys(groupedSettings).length}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-muted-foreground">Active</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
-              {settings.filter((setting) => setting.status === "ACTIVE").length}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-muted-foreground">Sensitive</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
-              {settings.filter((setting) => setting.isSensitive).length}
-            </p>
-          </div>
-        </div>
-      </section>
+      <HubMetricGrid columns={4}>
+        <HubMetricTile
+          label="Total settings"
+          value={settings.length}
+          icon={Settings2}
+        />
+        <HubMetricTile
+          label="Modules"
+          value={Object.keys(groupedSettings).length}
+          icon={Settings2}
+        />
+        <HubMetricTile
+          label="Active"
+          value={settings.filter((setting) => setting.status === "ACTIVE").length}
+          icon={ToggleLeft}
+        />
+        <HubMetricTile
+          label="Sensitive"
+          value={settings.filter((setting) => setting.isSensitive).length}
+          icon={EyeOff}
+          emphasize
+        />
+      </HubMetricGrid>
 
       {settings.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">
-          No domain settings are configured.
-        </p>
+        <HubEmptyState message="No advanced settings are configured." />
       ) : (
         <div className="space-y-10">
           {Object.entries(groupedSettings).map(

@@ -8,7 +8,13 @@ import {
   getAllowanceCategories,
   getEmployeeContractHistory,
 } from "@/src/modules/hr/data/get-employment-contracts";
+import { getAttachableJobDescriptions } from "@/src/modules/hr/data/get-job-descriptions";
 import { requireContractManageAccess } from "@/src/modules/hr/data/require-people-access";
+import {
+  defaultTtGratuityPolicyInput,
+  getCurrentGratuityPolicy,
+  toGratuityPolicyInput,
+} from "@/src/modules/payroll/data/get-gratuity-policy";
 
 export const metadata: Metadata = {
   title: "New Employment Contract",
@@ -26,17 +32,29 @@ export default async function NewEmploymentContractPage({
   await requireContractManageAccess();
 
   const { id } = await params;
-  const [history, allowanceCategories, leaveEntitlementDefaults, departments] =
-    await Promise.all([
-      getEmployeeContractHistory(id),
-      getAllowanceCategories(),
-      getContractLeaveEntitlementDefaults(id),
-      getEmployeeFormOptions(),
-    ]);
+  const [
+    history,
+    allowanceCategories,
+    leaveEntitlementDefaults,
+    departments,
+    gratuityPolicyRecord,
+    jobDescriptions,
+  ] = await Promise.all([
+    getEmployeeContractHistory(id),
+    getAllowanceCategories(),
+    getContractLeaveEntitlementDefaults(id),
+    getEmployeeFormOptions(),
+    getCurrentGratuityPolicy(),
+    getAttachableJobDescriptions(),
+  ]);
 
   if (!history) {
     notFound();
   }
+
+  const gratuityPolicy = gratuityPolicyRecord
+    ? toGratuityPolicyInput(gratuityPolicyRecord)
+    : defaultTtGratuityPolicyInput();
 
   return (
     <EmploymentContractForm
@@ -44,7 +62,9 @@ export default async function NewEmploymentContractPage({
       allowanceCategories={allowanceCategories}
       leaveEntitlementDefaults={leaveEntitlementDefaults}
       departments={departments}
+      jobDescriptions={jobDescriptions}
       mode="create"
+      gratuityPolicy={gratuityPolicy}
     />
   );
 }

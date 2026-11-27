@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { getAuditRequestMetadata } from "@/src/lib/audit-request-metadata";
 import { recordAuditEvent } from "@/src/modules/audit/services/record-audit-event";
 import { effectiveUserRoleWhere } from "@/src/modules/auth/lib/effective-user-role";
-import { verifyPassword } from "@/src/modules/auth/lib/password";
+import { verifyPasswordAsync } from "@/src/modules/auth/lib/password";
 import {
   aggregatePermissionsFromRoles,
   collectRoleCodes,
@@ -84,22 +84,45 @@ export async function login(
     };
   }
 
-  const user = await prisma.user.findUnique({
-    where: {
+  let user;
+  try {
+    user = await prisma.user.findUnique({
+      where: {
+        email,
+      },
+      select: {
+        id: true,
+        email: true,
+        organizationId: true,
+        isActive: true,
+        status: true,
+        passwordHash: true,
+        lockedUntil: true,
+        failedLoginAttempts: true,
+        mustChangePassword: true,
+      },
+    });
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error
+        ? String((error as { code?: unknown }).code)
+        : "";
+    console.error("Login database lookup failed:", error);
+    await recordAuthAuditEvent({
+      formData,
+      action: "LOGIN_FAILED",
+      description: `Failed sign-in for ${email} (database unavailable).`,
       email,
-    },
-    select: {
-      id: true,
-      email: true,
-      organizationId: true,
-      isActive: true,
-      status: true,
-      passwordHash: true,
-      lockedUntil: true,
-      failedLoginAttempts: true,
-      mustChangePassword: true,
-    },
-  });
+      outcome: "database_unavailable",
+    });
+    return {
+      status: "error",
+      message:
+        code === "ECONNREFUSED" || code === "P1001"
+          ? "Cannot reach the database. Start Postgres (OrbStack / local-postgres) and try again."
+          : "Sign-in is temporarily unavailable. Try again in a moment.",
+    };
+  }
 
   if (!user || !user.passwordHash) {
     await recordAuthAuditEvent({
@@ -154,21 +177,32 @@ export async function login(
     };
   }
 
-  const valid = verifyPassword(password, user.passwordHash);
+  const valid = await verifyPasswordAsync(password, user.passwordHash);
 
   if (!valid) {
-    const failedLoginAttempts = user.failedLoginAttempts + 1;
-    const lockAccount = failedLoginAttempts >= 5;
-
-    await prisma.user.update({
+    // Atomic increment: parallel guesses must not all read the same count
+    // and slip past the five-attempt lockout.
+    const { failedLoginAttempts } = await prisma.user.update({
       where: {
         id: user.id,
       },
       data: {
-        failedLoginAttempts,
-        lockedUntil: lockAccount ? new Date(Date.now() + 15 * 60 * 1000) : null,
+        failedLoginAttempts: { increment: 1 },
       },
+      select: { failedLoginAttempts: true },
     });
+    const lockAccount = failedLoginAttempts >= 5;
+
+    if (lockAccount) {
+      await prisma.user.update({
+        where: {
+          id: user.id,
+        },
+        data: {
+          lockedUntil: new Date(Date.now() + 15 * 60 * 1000),
+        },
+      });
+    }
 
     await recordAuthAuditEvent({
       formData,

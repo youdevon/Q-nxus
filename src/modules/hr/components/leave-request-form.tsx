@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Send } from "lucide-react";
+import { CalendarDays, CircleDollarSign, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormPageActions } from "@/src/components/layout/page-actions";
 import { PageShell } from "@/src/components/layout/page-shell";
+import {
+  HubMetricGrid,
+  HubMetricTile,
+} from "@/src/components/layout/hub-ui";
 import {
   createLeaveRequest,
   type LeaveRequestFormState,
@@ -46,6 +50,7 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
   );
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [historicalRecord, setHistoricalRecord] = useState(false);
 
   const selectedBalance = data.balances.find(
     (balance) => balance.id === leaveBalanceId,
@@ -57,7 +62,8 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
   );
 
   const documentRequired = Boolean(
-    selectedBalance?.requiresDocument &&
+    !historicalRecord &&
+      selectedBalance?.requiresDocument &&
       (selectedBalance.documentRequiredAfter == null ||
         workingDays >= Number(selectedBalance.documentRequiredAfter)),
   );
@@ -68,6 +74,10 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
     }
   }, [state]);
 
+  const canSubmit =
+    data.balances.length > 0 &&
+    (historicalRecord || data.supervisor.canApprove);
+
   const headerTitle = isOnBehalf
     ? "Request leave for an employee"
     : "Request leave";
@@ -76,16 +86,15 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
     : `${data.employee.employeeName} · ${data.employee.employeeNumber}`;
   const headerActions = (
     <FormPageActions cancelHref={cancelHref}>
-      <Button
-        type="submit"
-        disabled={
-          pending ||
-          data.balances.length === 0 ||
-          !data.supervisor.canApprove
-        }
-      >
+      <Button type="submit" disabled={pending || !canSubmit}>
         <Send />
-        {pending ? "Submitting…" : "Submit request"}
+        {pending
+          ? historicalRecord
+            ? "Recording…"
+            : "Submitting…"
+          : historicalRecord
+            ? "Record past leave"
+            : "Submit request"}
       </Button>
     </FormPageActions>
   );
@@ -125,8 +134,8 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
           </p>
         ) : null}
 
-        {!data.supervisor.canApprove && (
-          <div className="border-y border-amber-500/40 bg-amber-500/5 py-4 text-sm text-amber-900 dark:text-amber-200">
+        {!data.supervisor.canApprove && !historicalRecord && (
+          <div className="border-y border-warning/40 bg-warning/10 py-4 text-sm text-warning-foreground dark:text-warning">
             <p className="font-medium">Approver not ready</p>
             <p className="mt-1 text-sm opacity-90">
               {data.supervisor.issueMessage}
@@ -196,6 +205,30 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
               </div>
 
               <div className="grid gap-5 md:grid-cols-2">
+                {isOnBehalf ? (
+                  <label className="md:col-span-2 flex items-start gap-3 rounded-md border border-border p-3">
+                    <input
+                      type="checkbox"
+                      name="historicalRecord"
+                      checked={historicalRecord}
+                      onChange={(event) =>
+                        setHistoricalRecord(event.target.checked)
+                      }
+                      className="mt-0.5 size-4"
+                    />
+                    <span>
+                      <span className="block text-sm font-medium">
+                        Record as past approved leave
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        For paper cutover: skips notice and approval, posts the
+                        days as already taken, and requires an end date before
+                        today.
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
+
                 <div className="md:col-span-2">
                   <label
                     htmlFor="leaveBalanceId"
@@ -272,29 +305,28 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
                   )}
                 </div>
 
-                <div>
-                  <p className="text-sm font-medium">Working days</p>
-                  <p className="mt-2 text-2xl font-semibold tabular-nums">
-                    {workingDays}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Weekends and org holidays excluded
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-sm font-medium">Available balance</p>
-                  <p className="mt-2 text-2xl font-semibold tabular-nums">
-                    {selectedBalance
-                      ? formatQuantity(selectedBalance.availableBalance)
-                      : "—"}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {selectedBalance
-                      ? selectedBalance.leaveTypeCode
-                      : "Select a leave type"}
-                  </p>
-                </div>
+                <HubMetricGrid columns={2} className="md:col-span-2">
+                  <HubMetricTile
+                    label="Working days"
+                    value={workingDays}
+                    hint="Weekends and org holidays excluded"
+                    icon={CalendarDays}
+                  />
+                  <HubMetricTile
+                    label="Available balance"
+                    value={
+                      selectedBalance
+                        ? formatQuantity(selectedBalance.availableBalance)
+                        : "—"
+                    }
+                    hint={
+                      selectedBalance
+                        ? selectedBalance.leaveTypeCode
+                        : "Select a leave type"
+                    }
+                    icon={CircleDollarSign}
+                  />
+                </HubMetricGrid>
 
                 <div className="md:col-span-2">
                   <label htmlFor="attachment" className="text-sm font-medium">
@@ -310,7 +342,7 @@ export function LeaveRequestForm({ data }: { data: NewLeaveRequestData }) {
                     required={documentRequired}
                   />
                   <p className="mt-1 text-xs text-muted-foreground">
-                    PDF, Word, or image up to 5 MB.
+                    PDF, Word, or image up to 15 MB.
                   </p>
                   {state.fieldErrors?.attachment && (
                     <p className="mt-1 text-xs text-destructive">

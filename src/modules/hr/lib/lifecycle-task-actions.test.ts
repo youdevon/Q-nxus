@@ -22,14 +22,21 @@ describe("lifecycle task actions", () => {
     });
   });
 
-  it("routes offboarding close to close page when current contract known", () => {
-    expect(
-      resolveOffboardingTaskAction("CLOSE_CONTRACT", "e1", {
-        currentContractId: "c2",
-      }),
-    ).toEqual({
-      label: "Close contract",
-      href: "/people/employees/e1/contracts/c2/close",
+  it("routes final pay check to the gratuity queue", () => {
+    expect(resolveOffboardingTaskAction("FINAL_PAY_CHECK", "e1")).toEqual({
+      label: "Open gratuity queue",
+      href: `/payroll/gratuity?year=${new Date().getUTCFullYear()}`,
+    });
+  });
+
+  it("routes asset assign/return to the employee assets tab", () => {
+    expect(resolveOnboardingTaskAction("ASSIGN_EQUIPMENT", "e1")).toEqual({
+      label: "Assign assets",
+      href: "/people/employees/e1/assets",
+    });
+    expect(resolveOffboardingTaskAction("RETURN_ASSETS", "e1")).toEqual({
+      label: "Return assets",
+      href: "/people/employees/e1/assets",
     });
   });
 });

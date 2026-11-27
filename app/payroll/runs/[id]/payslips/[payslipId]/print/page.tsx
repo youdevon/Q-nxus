@@ -13,13 +13,16 @@ export const dynamic = "force-dynamic";
 
 type StoredPayslipPrintPageProps = {
   params: Promise<{ id: string; payslipId: string }>;
+  searchParams: Promise<{ pdf?: string }>;
 };
 
 export default async function StoredPayslipPrintPage({
   params,
+  searchParams,
 }: StoredPayslipPrintPageProps) {
   await requirePayrollViewAccess();
   const { id, payslipId } = await params;
+  const { pdf } = await searchParams;
   const result = await getStoredPayslip(payslipId);
 
   if (!result || result.payRunId !== id) {
@@ -31,7 +34,11 @@ export default async function StoredPayslipPrintPage({
       payslip={result.payslip}
       meta={result.meta}
       ytd={result.ytd}
+      ytdBreakdown={result.ytdBreakdown}
+      projectedTaxYearPosition={result.projectedTaxYearPosition}
       isOfficial={result.isPosted}
+      closeHref={`/payroll/runs/${id}/payslips/${payslipId}`}
+      hideToolbar={pdf === "1"}
     />
   );
 }

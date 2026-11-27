@@ -50,6 +50,11 @@ export function resolveOnboardingTaskAction(
         label: "Payroll setup",
         href: `/payroll/employees/${employeeId}`,
       };
+    case "ASSIGN_EQUIPMENT":
+      return {
+        label: "Assign assets",
+        href: `/people/employees/${employeeId}/assets`,
+      };
     default:
       return null;
   }
@@ -79,15 +84,20 @@ export function resolveOffboardingTaskAction(
         label: "Review employee file",
         href: `/people/employees/${employeeId}/documents`,
       };
+    case "RETURN_ASSETS":
+      return {
+        label: "Return assets",
+        href: `/people/employees/${employeeId}/assets`,
+      };
     case "FINAL_PAY_CHECK":
       return {
-        label: "Payroll setup",
-        href: `/payroll/employees/${employeeId}`,
+        label: "Open gratuity queue",
+        href: `/payroll/gratuity?year=${new Date().getUTCFullYear()}`,
       };
     case "REVOKE_ACCESS":
       return {
         label: "Manage access",
-        href: `/administration/access/users`,
+        href: `/administration/access`,
       };
     default:
       return null;

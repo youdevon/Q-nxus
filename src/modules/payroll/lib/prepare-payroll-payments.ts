@@ -14,6 +14,10 @@ import {
   type PayslipPreview,
 } from "@/src/modules/payroll/lib/payslip-preview";
 import { accountNumberLastFour } from "@/src/modules/payroll/lib/employee-bank-account-adapter";
+import {
+  isManualAccountPlaceholder,
+  isOutsideAchSettlement,
+} from "@/src/modules/payroll/lib/ach-employee-fields";
 import { roundToCents, sumMoney } from "@/src/modules/payroll/lib/money";
 
 export type PaymentBankAccountEnrichment = {
@@ -26,6 +30,7 @@ export type PaymentBankAccountEnrichment = {
   accountNumber: string;
   accountNumberLastFour: string;
   accountType: BankAccountType;
+  settlementMethod?: "ACH" | "MANUAL";
   sourceAllocationId?: string | null;
   isVerified?: boolean;
 };
@@ -99,9 +104,9 @@ function findEnrichment(
   line: PayslipBankLine,
   accounts: readonly PaymentBankAccountEnrichment[],
 ): PaymentBankAccountEnrichment | null {
-  const lineDigits = normalizeAccountKey(
-    plaintextAccountNumber(line.accountNumber),
-  );
+  const bankKey = line.bankName.trim().toLowerCase();
+  const linePlain = plaintextAccountNumber(line.accountNumber);
+  const lineDigits = normalizeAccountKey(linePlain);
   const lineLastFour =
     lineDigits.length >= 4
       ? lineDigits.slice(-4)
@@ -115,25 +120,44 @@ function findEnrichment(
       digits.length > 0 &&
       lineDigits.length > 0 &&
       digits === lineDigits &&
-      account.bankName.trim().toLowerCase() === line.bankName.trim().toLowerCase()
+      account.bankName.trim().toLowerCase() === bankKey
     );
   });
   if (exact) {
     return exact;
   }
 
-  return (
-    accounts.find((account) => {
-      const lastFour =
-        account.accountNumberLastFour ||
-        accountNumberLastFour(plaintextAccountNumber(account.accountNumber));
-      return (
-        lastFour === lineLastFour &&
-        account.bankName.trim().toLowerCase() ===
-          line.bankName.trim().toLowerCase()
-      );
-    }) ?? null
-  );
+  const byLastFour = accounts.find((account) => {
+    const lastFour =
+      account.accountNumberLastFour ||
+      accountNumberLastFour(plaintextAccountNumber(account.accountNumber));
+    return (
+      Boolean(lineLastFour) &&
+      lastFour === lineLastFour &&
+      account.bankName.trim().toLowerCase() === bankKey
+    );
+  });
+  if (byLastFour) {
+    return byLastFour;
+  }
+
+  // MANUAL destinations often have placeholder account numbers and empty masks
+  // in the payslip snapshot — match by bank name + MANUAL settlement.
+  const wantsManual =
+    line.settlementMethod === "MANUAL" ||
+    isManualAccountPlaceholder(linePlain) ||
+    !lineDigits;
+  if (wantsManual) {
+    return (
+      accounts.find(
+        (account) =>
+          account.settlementMethod === "MANUAL" &&
+          account.bankName.trim().toLowerCase() === bankKey,
+      ) ?? null
+    );
+  }
+
+  return null;
 }
 
 function allocationFromBankLine(input: {
@@ -158,7 +182,12 @@ function allocationFromBankLine(input: {
     bankName: input.enrichment?.bankName ?? input.line.bankName,
     branchCode: input.enrichment?.branchCode ?? null,
     branchName: input.enrichment?.branchName ?? null,
-    accountType: input.enrichment?.accountType ?? null,
+    accountType:
+      input.enrichment?.accountType ??
+      (input.line.accountType === "SAVINGS" ||
+      input.line.accountType === "CHEQUING"
+        ? input.line.accountType
+        : null),
     accountNumberMasked: masked,
     accountNumberEncrypted: accountNumberPlain
       ? encryptAccountNumber(accountNumberPlain)
@@ -261,9 +290,29 @@ export function buildPaymentDraftFromPayslip(input: {
 
   // Phase 1 formula: REMAINDER line === netPay; FIXED lines are also in deductions.
   // allocatedAmount may exceed netPay when fixed secondaries exist — that is expected.
-  const hasMissingAccountNumbers = allocations.some(
-    (row) => !row.accountNumberEncrypted && row.accountNumberMasked === "••••",
+  const manualBankNames = new Set(
+    input.bankAccounts
+      .filter((account) => account.settlementMethod === "MANUAL")
+      .map((account) => account.bankName.trim().toLowerCase()),
   );
+  const isManualAllocation = (row: PreparedPaymentAllocationDraft) => {
+    const linked = input.bankAccounts.find(
+      (account) => account.id === row.employeeBankAccountId,
+    );
+    return isOutsideAchSettlement({
+      linkedSettlementMethod: linked?.settlementMethod ?? null,
+      accountNumber: linked?.accountNumber ?? null,
+      bankName: row.bankName,
+      manualBankNames,
+    });
+  };
+
+  const hasMissingAccountNumbers = allocations.some((row) => {
+    if (isManualAllocation(row)) {
+      return false;
+    }
+    return !row.accountNumberEncrypted && row.accountNumberMasked === "••••";
+  });
 
   if (hasMissingAccountNumbers) {
     return {
@@ -278,6 +327,39 @@ export function buildPaymentDraftFromPayslip(input: {
       setupErrorMessage:
         "One or more bank lines are missing account numbers in the payment snapshot.",
       allocations: allocations.map((row) => ({ ...row, status: "PENDING" as const })),
+    };
+  }
+
+  const employeeDisplayName =
+    input.payslip?.employee?.displayName?.trim() ?? "";
+  const hasMissingAchIdentity = allocations.some((row) => {
+    if (isManualAllocation(row)) {
+      return false;
+    }
+    const hasIndividualName = Boolean(
+      row.beneficiaryName?.trim() || employeeDisplayName,
+    );
+    const hasAccountType =
+      row.accountType === "SAVINGS" || row.accountType === "CHEQUING";
+    return !hasIndividualName || !hasAccountType;
+  });
+
+  if (hasMissingAchIdentity) {
+    return {
+      payslipId: input.payslipId,
+      employeeId: input.employeeId,
+      netPay,
+      allocatedAmount,
+      unallocatedAmount,
+      paymentMethod,
+      paymentStatus: "PAYMENT_SETUP_REQUIRED",
+      currencyCode: input.currencyCode,
+      setupErrorMessage:
+        "One or more bank lines are missing Individual Name (account holder) or Savings/Chequing account type required for ACH entry.",
+      allocations: allocations.map((row) => ({
+        ...row,
+        status: "PENDING" as const,
+      })),
     };
   }
 

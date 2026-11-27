@@ -6,7 +6,7 @@ import {
   SESSION_COOKIE_NAME,
 } from "@/src/modules/auth/lib/session"
 
-const PUBLIC_PATHS = ["/login"]
+const PUBLIC_PATHS = ["/login", "/privacy"]
 const PASSWORD_CHANGE_PATH = "/account/change-password"
 
 function matchesPath(pathname: string, paths: string[]) {
@@ -16,7 +16,31 @@ function matchesPath(pathname: string, paths: string[]) {
   )
 }
 
+function isApiPath(pathname: string) {
+  return pathname === "/api" || pathname.startsWith("/api/")
+}
+
+/** Server Actions POST to the current URL. Redirecting them yields HTML, not an action result. */
+function isServerAction(request: NextRequest) {
+  return request.headers.has("next-action")
+}
+
+/**
+ * `fetch` follows redirects, so sending an API caller to `/login` resolves as a
+ * 200 HTML page that reads as corrupt JSON. Answer with a status instead.
+ */
+function apiAuthFailure(status: 401 | 403) {
+  return NextResponse.json(
+    { error: status === 401 ? "unauthenticated" : "password_change_required" },
+    { status },
+  )
+}
+
 export async function proxy(request: NextRequest) {
+  if (isServerAction(request)) {
+    return NextResponse.next()
+  }
+
   const { pathname } = request.nextUrl
   const isPublic = matchesPath(pathname, PUBLIC_PATHS)
   const isPasswordChange =
@@ -28,6 +52,10 @@ export async function proxy(request: NextRequest) {
   const session = await parseSessionTokenEdge(token, secret)
 
   if (!session && !isPublic) {
+    if (isApiPath(pathname)) {
+      return apiAuthFailure(401)
+    }
+
     const loginUrl = request.nextUrl.clone()
     loginUrl.pathname = "/login"
     loginUrl.searchParams.set(
@@ -51,6 +79,10 @@ export async function proxy(request: NextRequest) {
     !isPasswordChange &&
     !isPublic
   ) {
+    if (isApiPath(pathname)) {
+      return apiAuthFailure(403)
+    }
+
     const changeUrl = request.nextUrl.clone()
     changeUrl.pathname = PASSWORD_CHANGE_PATH
     changeUrl.searchParams.set(

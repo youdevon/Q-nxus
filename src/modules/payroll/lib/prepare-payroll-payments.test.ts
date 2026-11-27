@@ -71,6 +71,7 @@ function minimalPayslip(overrides?: {
               accountNumberMasked: "••••3333",
               amount: 6_000,
               kind: "REMAINDER",
+              accountType: "SAVINGS",
             },
             {
               bankName: "Secondary Bank",
@@ -78,6 +79,7 @@ function minimalPayslip(overrides?: {
               accountNumberMasked: "••••7777",
               amount: 2_000,
               kind: "FIXED",
+              accountType: "SAVINGS",
             },
           ],
     nis: null,
@@ -171,6 +173,71 @@ describe("prepare payment drafts from payslip snapshots", () => {
     expect(draft.allocations[0]?.employeeBankAccountId).toBeNull();
   });
 
+  it("links unlinked MANUAL snapshot lines by bank name and leaves them ready", () => {
+    const draft = buildPaymentDraftFromPayslip({
+      payslipId: "slip-joan",
+      employeeId: "emp-joan",
+      netPay: 10_853,
+      currencyCode: "TTD",
+      paymentMethod: "BANK_TRANSFER",
+      payslip: minimalPayslip({
+        netPay: 10_853,
+        bankDistribution: [
+          {
+            bankName: "PSCU Credit Union Co-operative Society Limited",
+            accountNumberMasked: "••••",
+            amount: 9_300,
+            kind: "FIXED",
+            accountType: null,
+            settlementMethod: "MANUAL",
+          },
+          {
+            bankName: "First Citizens Bank Limited",
+            accountNumberMasked: "••••5610",
+            amount: 10_853,
+            kind: "REMAINDER",
+            accountType: "SAVINGS",
+            settlementMethod: "ACH",
+          },
+        ],
+      }),
+      bankingEnabled: true,
+      bankAccounts: [
+        {
+          id: "ba-fcb",
+          financialInstitutionId: "fi-fcb",
+          bankName: "First Citizens Bank Limited",
+          branchCode: null,
+          branchName: null,
+          accountHolderName: "Joan Paulson-Wilson",
+          accountNumber: "1445610",
+          accountNumberLastFour: "5610",
+          accountType: "SAVINGS",
+          settlementMethod: "ACH",
+        },
+        {
+          id: "ba-pscu",
+          financialInstitutionId: null,
+          bankName: "PSCU Credit Union Co-operative Society Limited",
+          branchCode: null,
+          branchName: null,
+          accountHolderName: "Joan Paulson-Wilson",
+          accountNumber: "MANUAL",
+          accountNumberLastFour: "NUAL",
+          accountType: "SAVINGS",
+          settlementMethod: "MANUAL",
+        },
+      ],
+    });
+
+    expect(draft.paymentStatus).toBe("READY");
+    expect(draft.allocations).toHaveLength(2);
+    expect(draft.allocations[0]?.employeeBankAccountId).toBe("ba-pscu");
+    expect(draft.allocations[0]?.amount).toBe(9_300);
+    expect(draft.allocations[1]?.employeeBankAccountId).toBe("ba-fcb");
+    expect(draft.allocations[1]?.amount).toBe(10_853);
+  });
+
   it("prefers snapshot bankDistribution over fallbackDistribution", () => {
     const draft = buildPaymentDraftFromPayslip({
       payslipId: "slip-1",
@@ -186,6 +253,7 @@ describe("prepare payment drafts from payslip snapshots", () => {
             accountNumberMasked: "••••7777",
             amount: 8_000,
             kind: "REMAINDER",
+            accountType: "SAVINGS",
           },
         ],
       }),
@@ -225,6 +293,7 @@ describe("prepare payment drafts from payslip snapshots", () => {
           accountNumberMasked: "••••4242",
           amount: 5_000,
           kind: "REMAINDER",
+          accountType: "SAVINGS",
         },
       ],
     });
@@ -249,6 +318,7 @@ describe("prepare payment drafts from payslip snapshots", () => {
             accountNumberMasked: "••••9012",
             amount: 1_000,
             kind: "REMAINDER",
+            accountType: "SAVINGS",
           },
         ],
       }),
@@ -295,6 +365,7 @@ describe("prepare payment drafts from payslip snapshots", () => {
             accountNumberMasked: "••••3333",
             amount: 8_000,
             kind: "REMAINDER",
+            accountType: "SAVINGS",
           },
         ],
       }),
@@ -307,7 +378,7 @@ describe("prepare payment drafts from payslip snapshots", () => {
           bankName: "Primary Bank",
           branchCode: null,
           branchName: null,
-          accountHolderName: null,
+          accountHolderName: "Ada Lovelace",
           accountNumber: "111122223333",
           accountNumberLastFour: "3333",
           accountType: "SAVINGS",
@@ -337,6 +408,7 @@ describe("prepare payment drafts from payslip snapshots", () => {
               accountNumberMasked: "••••5678",
               amount: 100,
               kind: "REMAINDER",
+              accountType: "SAVINGS",
             },
           ],
         }),

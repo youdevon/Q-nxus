@@ -10,6 +10,12 @@ export type EmployeeBankAccountLike = {
   accountNumberLastFour?: string | null;
   accountHolderName?: string | null;
   accountName?: string | null;
+  accountType?: string | null;
+  routingNumber?: string | null;
+  /** From linked FinancialInstitution when known. */
+  supportsAchCredits?: boolean | null;
+  /** ACH (default) or MANUAL — manual skips ACH export. */
+  settlementMethod?: "ACH" | "MANUAL" | null;
   isPrimary: boolean;
   sortOrder: number;
   financialInstitutionId?: string | null;
@@ -78,6 +84,9 @@ export function toPayslipBankAccountInputs(input: {
         ? null
         : toNumber(account.fixedAmount ?? account.amount),
       isPrimary: account.isPrimary,
+      accountType: account.accountType ?? null,
+      settlementMethod:
+        account.settlementMethod === "MANUAL" ? "MANUAL" : "ACH",
     }));
   }
 
@@ -87,6 +96,8 @@ export function toPayslipBankAccountInputs(input: {
 
   return accounts.map((account) => {
     const allocation = byAccountId.get(account.id);
+    const settlementMethod =
+      account.settlementMethod === "MANUAL" ? "MANUAL" : "ACH";
     if (!allocation) {
       return {
         bankName: account.bankName,
@@ -95,6 +106,8 @@ export function toPayslipBankAccountInputs(input: {
           ? null
           : toNumber(account.fixedAmount ?? account.amount),
         isPrimary: account.isPrimary,
+        accountType: account.accountType ?? null,
+        settlementMethod,
       };
     }
 
@@ -109,6 +122,17 @@ export function toPayslipBankAccountInputs(input: {
       accountNumber: account.accountNumber,
       amount: isPrimary ? null : toNumber(allocation.fixedAmount),
       isPrimary,
+      accountType: account.accountType ?? null,
+      settlementMethod,
+      percentage:
+        type === "PERCENTAGE" ? toNumber(allocation.percentage) : null,
+      allocationKind:
+        type === "PERCENTAGE"
+          ? ("PERCENTAGE" as const)
+          : isPrimary
+            ? ("REMAINDER" as const)
+            : ("FIXED" as const),
+      priority: allocation.priority,
     };
   });
 }
@@ -137,6 +161,7 @@ export function toPayrollBankAccountRecords(input: {
       accountNumber: row.accountNumber,
       accountName:
         source?.accountHolderName ?? source?.accountName ?? null,
+      accountType: source?.accountType ?? null,
       amount: row.amount == null ? null : row.amount.toFixed(2),
       isPrimary: row.isPrimary,
       sortOrder: source?.sortOrder ?? index,
@@ -149,40 +174,52 @@ export function toPayrollBankAccountRecords(input: {
 }
 
 /**
- * Prefer EmployeeBankAccount + allocations (Phase 1 SoT); fall back to
- * deprecated PayrollBankAccount rows when the employee has no destinations yet.
+ * Map EmployeeBankAccount (+ allocations) into readiness bank inputs.
  */
 export function resolveBankAccountsForReadiness(input: {
   employeeAccounts: readonly EmployeeBankAccountLike[];
   allocations?: readonly AllocationLike[] | null;
-  legacyAccounts?: ReadonlyArray<{
-    bankName: string;
-    accountNumber: string;
-    amount: number | string | null;
-    isPrimary: boolean;
-  }>;
 }): Array<{
   bankName: string;
   accountNumber: string;
+  accountHolderName: string | null;
+  accountType: string | null;
+  routingNumber: string | null;
+  supportsAchCredits: boolean | null;
   amount: number | null;
   isPrimary: boolean;
+  settlementMethod: "ACH" | "MANUAL";
 }> {
-  if (input.employeeAccounts.length > 0) {
-    return toPayslipBankAccountInputs({
-      accounts: input.employeeAccounts,
-      allocations: input.allocations,
-    });
+  if (input.employeeAccounts.length === 0) {
+    return [];
   }
 
-  return (input.legacyAccounts ?? []).map((account) => ({
-    bankName: account.bankName,
-    accountNumber: account.accountNumber,
-    amount:
-      account.amount == null
-        ? null
-        : typeof account.amount === "number"
-          ? account.amount
-          : Number(account.amount),
-    isPrimary: account.isPrimary,
-  }));
+  const payslipInputs = toPayslipBankAccountInputs({
+    accounts: input.employeeAccounts,
+    allocations: input.allocations,
+  });
+
+  return payslipInputs.map((row) => {
+    const source = input.employeeAccounts.find(
+      (account) =>
+        account.accountNumber === row.accountNumber &&
+        account.bankName === row.bankName,
+    );
+    return {
+      bankName: row.bankName,
+      accountNumber: row.accountNumber,
+      accountHolderName:
+        source?.accountHolderName ?? source?.accountName ?? null,
+      accountType: source?.accountType ?? null,
+      routingNumber: source?.routingNumber?.trim() || null,
+      supportsAchCredits:
+        typeof source?.supportsAchCredits === "boolean"
+          ? source.supportsAchCredits
+          : null,
+      amount: row.amount,
+      isPrimary: row.isPrimary,
+      settlementMethod:
+        source?.settlementMethod === "MANUAL" ? "MANUAL" : "ACH",
+    };
+  });
 }

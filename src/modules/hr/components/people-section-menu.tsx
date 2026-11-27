@@ -19,28 +19,12 @@ import {
 import {
   aggregatePeopleSectionCounts,
   formatNotificationBadgeCount,
-  sumVisiblePeopleSectionCounts,
   type PeopleSectionMenuHref,
 } from "@/src/modules/hr/lib/people-section-notification-counts";
 import { useNotifications } from "@/src/modules/notifications/context/notification-provider";
 import { cn } from "@/lib/utils";
 import { UI_ELEVATION } from "@/src/config/ui-elevation";
-
-function collectVisibleHrefs(
-  visibleItems: Array<{
-    href: string;
-    children?: Array<{ href: string }>;
-  }>,
-): string[] {
-  const hrefs: string[] = [];
-  for (const item of visibleItems) {
-    hrefs.push(item.href);
-    for (const child of item.children ?? []) {
-      hrefs.push(child.href);
-    }
-  }
-  return hrefs;
-}
+import { UI_MOTION } from "@/src/config/ui-typography";
 
 function CountBadge({ count }: { count: number }) {
   if (count <= 0) {
@@ -59,8 +43,6 @@ function CountBadge({ count }: { count: number }) {
 
 /**
  * People section hamburger — sits in the page header action row (right side).
- * Isolated from `people-nav.tsx` so Fast Refresh never reuses the old hook-free
- * `PeopleNav` fiber after this menu picks up extra hooks.
  */
 export function PeopleSectionMenu() {
   const pathname = usePathname();
@@ -86,10 +68,6 @@ export function PeopleSectionMenu() {
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
   const sectionCounts = aggregatePeopleSectionCounts(unreadActionUrls);
-  const totalBadgeCount = sumVisiblePeopleSectionCounts(
-    sectionCounts,
-    collectVisibleHrefs(visibleItems),
-  );
 
   if (visibleItems.length === 0) {
     return null;
@@ -110,22 +88,13 @@ export function PeopleSectionMenu() {
             <Button
               variant="outline"
               size="icon"
-              aria-label={
-                totalBadgeCount > 0
-                  ? `People section menu, ${totalBadgeCount} notifications`
-                  : "People section menu"
-              }
+              aria-label="People section menu"
               aria-expanded={open}
-              className="relative size-8 shrink-0"
+              className="size-8 shrink-0"
             />
           }
         >
           <Menu />
-          {totalBadgeCount > 0 ? (
-            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">
-              {formatNotificationBadgeCount(totalBadgeCount)}
-            </span>
-          ) : null}
         </DropdownMenuTrigger>
 
         <DropdownMenuContent
@@ -164,9 +133,12 @@ export function PeopleSectionMenu() {
                 const parentCount =
                   sectionCounts[item.href as PeopleSectionMenuHref] ?? 0;
                 const parentClassName = cn(
-                  "flex items-start gap-3 rounded-md px-2.5 py-2.5 transition-colors",
-                  "hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  parentSectionActive && "bg-muted font-medium",
+                  "flex items-start gap-3 rounded-md px-2.5 py-2.5",
+                  UI_MOTION.control,
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  parentSectionActive
+                    ? cn(UI_MOTION.tabActive, "font-medium")
+                    : UI_MOTION.tabIdle,
                 );
 
                 return (
@@ -185,7 +157,7 @@ export function PeopleSectionMenu() {
                           <span className="flex items-center gap-2 text-sm">
                             {item.title}
                             {parentExactActive ? (
-                              <Check className="size-3.5 text-muted-foreground" />
+                              <Check className="size-3.5 text-primary" />
                             ) : null}
                             <CountBadge count={parentCount} />
                           </span>
@@ -229,16 +201,19 @@ export function PeopleSectionMenu() {
                                 onClick={() => setOpen(false)}
                                 aria-current={childActive ? "page" : undefined}
                                 className={cn(
-                                  "flex items-start gap-2 rounded-md px-2.5 py-2 transition-colors",
-                                  "hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                  childActive && "bg-muted font-medium",
+                                  "flex items-start gap-2 rounded-md px-2.5 py-2",
+                                  UI_MOTION.control,
+                                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                  childActive
+                                    ? cn(UI_MOTION.tabActive, "font-medium")
+                                    : UI_MOTION.tabIdle,
                                 )}
                               >
                                 <span className="min-w-0 flex-1">
                                   <span className="flex items-center gap-2 text-sm">
                                     {child.title}
                                     {childActive ? (
-                                      <Check className="size-3.5 text-muted-foreground" />
+                                      <Check className="size-3.5 text-primary" />
                                     ) : null}
                                     <CountBadge count={childCount} />
                                   </span>

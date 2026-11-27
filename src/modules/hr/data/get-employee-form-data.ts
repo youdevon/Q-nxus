@@ -1,5 +1,14 @@
 import { prisma } from "@/lib/prisma";
-import { resolveEmployeePositionTitle } from "@/src/modules/hr/lib/employee-position";
+import { getSessionOrganizationId } from "@/src/modules/auth/lib/organization-scope";
+import {
+  attachedJobDescriptionTitle,
+  currentActiveJobDescriptionTitleSelect,
+  resolveEmployeePositionTitle,
+} from "@/src/modules/hr/lib/employee-position";
+import {
+  reconcileEmploymentContractsForEmployee,
+  liveEmploymentContractWhere,
+} from "@/src/modules/hr/services/expire-ended-employment-contracts";
 
 export type EmployeeFormDepartment = {
   id: string;
@@ -43,14 +52,10 @@ export type EmployeeFormRecord = {
 export async function getEmployeeFormOptions(): Promise<
   EmployeeFormDepartment[]
 > {
-  const organization = await prisma.organization.findFirst({
-    orderBy: {
-      createdAt: "asc",
-    },
-    select: {
-      id: true,
-    },
-  });
+  const __sessionOrganizationId = await getSessionOrganizationId();
+  const organization = __sessionOrganizationId
+    ? { id: __sessionOrganizationId }
+    : null;
 
   if (!organization) {
     return [];
@@ -86,9 +91,15 @@ export async function getEmployeeFormOptions(): Promise<
 export async function getEmployeeById(
   id: string,
 ): Promise<EmployeeFormRecord | null> {
-  const employee = await prisma.employee.findUnique({
+  const organizationId = await getSessionOrganizationId();
+  if (!organizationId) {
+    return null;
+  }
+
+  const employee = await prisma.employee.findFirst({
     where: {
       id,
+      organizationId,
     },
     select: {
       id: true,
@@ -151,14 +162,24 @@ export type EmployeeProfileRecord = EmployeeFormRecord & {
     title: string;
     code: string | null;
     description: string | null;
+    reportsToPositionId: string | null;
+    directReportCount: number;
   } | null;
   currentContract: {
     id: string;
     positionTitle: string;
     startDate: string;
     endDate: string | null;
+    probationEndDate: string | null;
     baseSalary: string;
     currency: string;
+    allowances: {
+      id: string;
+      categoryName: string;
+      amount: string;
+      frequency: string;
+      isTaxable: boolean;
+    }[];
   } | null;
   contractCount: number;
 };
@@ -166,9 +187,17 @@ export type EmployeeProfileRecord = EmployeeFormRecord & {
 export async function getEmployeeProfile(
   id: string,
 ): Promise<EmployeeProfileRecord | null> {
-  const employee = await prisma.employee.findUnique({
+  const organizationId = await getSessionOrganizationId();
+  if (!organizationId) {
+    return null;
+  }
+
+  await reconcileEmploymentContractsForEmployee(id);
+
+  const employee = await prisma.employee.findFirst({
     where: {
       id,
+      organizationId,
     },
     select: {
       id: true,
@@ -216,6 +245,13 @@ export async function getEmployeeProfile(
           title: true,
           code: true,
           description: true,
+          reportsToPositionId: true,
+          jobDescriptions: currentActiveJobDescriptionTitleSelect,
+          _count: {
+            select: {
+              directReports: true,
+            },
+          },
         },
       },
       assignments: {
@@ -224,6 +260,11 @@ export async function getEmployeeProfile(
         },
         take: 1,
         select: {
+          jobDescription: {
+            select: {
+              title: true,
+            },
+          },
           position: {
             select: {
               title: true,
@@ -232,17 +273,42 @@ export async function getEmployeeProfile(
         },
       },
       contracts: {
+        where: liveEmploymentContractWhere,
+        take: 1,
         orderBy: {
           startDate: "desc",
         },
         select: {
           id: true,
           jobTitle: true,
+          jobDescription: {
+            select: {
+              title: true,
+            },
+          },
           startDate: true,
           endDate: true,
+          probationEndDate: true,
           baseSalary: true,
           currency: true,
           isCurrent: true,
+          allowances: {
+            orderBy: { category: { name: "asc" } },
+            select: {
+              id: true,
+              amount: true,
+              frequency: true,
+              isTaxable: true,
+              category: {
+                select: { name: true },
+              },
+            },
+          },
+        },
+      },
+      _count: {
+        select: {
+          contracts: true,
         },
       },
     },
@@ -252,8 +318,7 @@ export async function getEmployeeProfile(
     return null;
   }
 
-  const currentContract =
-    employee.contracts.find((contract) => contract.isCurrent) ?? null;
+  const currentContract = employee.contracts[0] ?? null;
 
   return {
     id: employee.id,
@@ -286,12 +351,36 @@ export async function getEmployeeProfile(
     updatedAt: employee.updatedAt.toISOString(),
     userId: employee.user?.id ?? null,
     department: employee.department,
-    position: employee.position,
+    position: employee.position
+      ? {
+          id: employee.position.id,
+          title:
+            resolveEmployeePositionTitle({
+              jobDescriptionTitle: attachedJobDescriptionTitle({
+                contractTitle: currentContract?.jobDescription?.title,
+                assignmentTitle: employee.assignments[0]?.jobDescription?.title,
+                positionTitle: employee.position.jobDescriptions[0]?.title,
+              }),
+              assignmentPositionTitle: employee.assignments[0]?.position?.title,
+              positionTitle: employee.position.title,
+              contractJobTitle: currentContract?.jobTitle,
+            }) ?? employee.position.title,
+          code: employee.position.code,
+          description: employee.position.description,
+          reportsToPositionId: employee.position.reportsToPositionId,
+          directReportCount: employee.position._count.directReports,
+        }
+      : null,
     currentContract: currentContract
       ? {
           id: currentContract.id,
           positionTitle:
             resolveEmployeePositionTitle({
+              jobDescriptionTitle: attachedJobDescriptionTitle({
+                contractTitle: currentContract.jobDescription?.title,
+                assignmentTitle: employee.assignments[0]?.jobDescription?.title,
+                positionTitle: employee.position?.jobDescriptions[0]?.title,
+              }),
               assignmentPositionTitle:
                 employee.assignments[0]?.position?.title,
               positionTitle: employee.position?.title,
@@ -299,10 +388,20 @@ export async function getEmployeeProfile(
             }) ?? currentContract.jobTitle,
           startDate: currentContract.startDate.toISOString().slice(0, 10),
           endDate: currentContract.endDate?.toISOString().slice(0, 10) ?? null,
+          probationEndDate:
+            currentContract.probationEndDate?.toISOString().slice(0, 10) ??
+            null,
           baseSalary: currentContract.baseSalary.toString(),
           currency: currentContract.currency,
+          allowances: currentContract.allowances.map((allowance) => ({
+            id: allowance.id,
+            categoryName: allowance.category.name,
+            amount: allowance.amount.toString(),
+            frequency: allowance.frequency,
+            isTaxable: allowance.isTaxable,
+          })),
         }
       : null,
-    contractCount: employee.contracts.length,
+    contractCount: employee._count.contracts,
   };
 }

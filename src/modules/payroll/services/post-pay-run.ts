@@ -1,12 +1,14 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { Prisma as PrismaNamespace } from "@/generated/prisma/client";
 import type { AuditRequestMetadata } from "@/src/lib/audit-request-metadata";
+import { assertClaimed, lockAdvisoryXact } from "@/src/lib/db-concurrency";
 import { recordAuditEvent } from "@/src/modules/audit/services/record-audit-event";
 import {
   aggregateIncludedPayRunTotals,
   filterIncludedPayRunRows,
   type PayRunMembershipStatus,
 } from "@/src/modules/payroll/lib/pay-run-membership";
+import { decrementRecurringBalancesForPayRun } from "@/src/modules/payroll/services/recurring-payroll-balances";
 
 type DecimalLike = { toString(): string };
 
@@ -14,10 +16,16 @@ export type PostPayRunServiceInput = {
   payRun: {
     id: string;
     runNumber: string;
+    runKind?: "REGULAR" | "CORRECTION" | "OFF_CYCLE";
     payrollPeriodId: string;
-    payrollPeriod: { name: string };
+    payrollPeriod: {
+      name: string;
+      periodStart?: Date;
+      periodEnd?: Date;
+    };
     payslips: Array<{
       status: PayRunMembershipStatus;
+      employeeId?: string;
       grossPay: DecimalLike;
       totalDeductions: DecimalLike;
       netPay: DecimalLike;
@@ -26,6 +34,8 @@ export type PostPayRunServiceInput = {
   actorUserId: string;
   postedAt: Date;
   metadata: AuditRequestMetadata;
+  /** Approval the poster validated; posting fails if it changed meanwhile. */
+  expectedApprovedById?: string | null;
 };
 
 function decimalNumber(value: DecimalLike): number {
@@ -34,10 +44,13 @@ function decimalNumber(value: DecimalLike): number {
 
 /**
  * Freeze a draft pay run: mark slips POSTED, close the period, audit.
+ * On REGULAR runs, also decrement balance-tracked recurring items that
+ * applied in the period.
  *
  * Single writer for posted snapshot immutability — draft calc paths
  * (`toPayslipCreateData` / `toPayslipRecalcUpdateData`) own column+JSON
- * dual-writes before this; post only flips status and does not recompute.
+ * dual-writes before this; post only flips status (and recurring balances)
+ * and does not recompute payslip amounts.
  */
 export async function postPayRunInTransaction(
   transaction: Prisma.TransactionClient,
@@ -54,16 +67,18 @@ export async function postPayRunInTransaction(
   );
   const excludedCount = input.payRun.payslips.length - includedPayslips.length;
 
-  await transaction.payslip.updateMany({
-    where: {
-      payRunId: input.payRun.id,
-      status: "DRAFT",
-    },
-    data: { status: "POSTED" },
-  });
+  await lockAdvisoryXact(transaction, "pay-run", input.payRun.id);
 
-  await transaction.payRun.update({
-    where: { id: input.payRun.id },
+  // Claim APPROVED → POSTED first: a concurrent post blocks on this row and
+  // then matches zero rows, so balances are never decremented twice.
+  const claimed = await transaction.payRun.updateMany({
+    where: {
+      id: input.payRun.id,
+      status: "APPROVED",
+      ...(input.expectedApprovedById !== undefined
+        ? { approvedById: input.expectedApprovedById }
+        : {}),
+    },
     data: {
       status: "POSTED",
       postedAt: input.postedAt,
@@ -74,11 +89,42 @@ export async function postPayRunInTransaction(
       totalNet: new PrismaNamespace.Decimal(totals.totalNet),
     },
   });
+  assertClaimed(
+    claimed,
+    `Pay run ${input.payRun.runNumber} was already posted or changed by someone else. Refresh to see its current status.`,
+  );
+
+  await transaction.payslip.updateMany({
+    where: {
+      payRunId: input.payRun.id,
+      status: "DRAFT",
+    },
+    data: { status: "POSTED" },
+  });
 
   await transaction.payrollPeriod.update({
     where: { id: input.payRun.payrollPeriodId },
     data: { status: "CLOSED" },
   });
+
+  // Balance-tracked recurring items decrement only on REGULAR posts.
+  const runKind = input.payRun.runKind ?? "REGULAR";
+  const periodStart = input.payRun.payrollPeriod.periodStart;
+  const periodEnd = input.payRun.payrollPeriod.periodEnd;
+  if (
+    runKind === "REGULAR" &&
+    periodStart != null &&
+    periodEnd != null
+  ) {
+    const employeeIds = includedPayslips
+      .map((slip) => slip.employeeId)
+      .filter((id): id is string => Boolean(id));
+    await decrementRecurringBalancesForPayRun(transaction, {
+      employeeIds,
+      periodStart,
+      periodEnd,
+    });
+  }
 
   await recordAuditEvent(transaction, {
     userId: input.actorUserId,

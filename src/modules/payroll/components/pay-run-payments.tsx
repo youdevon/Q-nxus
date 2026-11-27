@@ -15,19 +15,26 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageActionsEnd } from "@/src/components/layout/page-actions";
 import { PageHeader } from "@/src/components/layout/page-header";
-import { PageShell } from "@/src/components/layout/page-shell";
+import {
+  HubEmptyState,
+  HubMetricGrid,
+  HubMetricTile,
+  HubPanel,
+} from "@/src/components/layout/hub-ui";
 import { SectionHeading } from "@/src/components/ui/section-heading";
 import {
   approvePayRunPaymentBatch,
+  cancelPayRunPaymentBatch,
   createPayRunPaymentBatch,
   generatePayRunPaymentBatchFile,
   markPayRunAllocationReturned,
   preparePayRunPayments,
   regeneratePayRunAllocation,
+  reconcilePayRunPaymentBatch,
+  releasePayRunPaymentBatch,
   resolvePayRunAllocation,
   type PayrollPaymentActionState,
 } from "@/src/modules/payroll/actions/manage-payroll-payments";
-import { PayrollNav } from "@/src/modules/payroll/components/payroll-nav";
 import type {
   AchPaymentBatchDetailData,
   PayRunPaymentsPageData,
@@ -99,28 +106,38 @@ function PaymentActionForm({
   );
 }
 
+export type PayRunPaymentsCapabilities = {
+  canPrepare: boolean;
+  canCreateBatch: boolean;
+  canExportFiles: boolean;
+};
+
 export function PayRunPaymentsView({
   data,
-  canManage,
+  capabilities,
+  achError = null,
 }: {
   data: PayRunPaymentsPageData;
-  canManage: boolean;
+  capabilities: PayRunPaymentsCapabilities;
+  achError?: string | null;
 }) {
   const { paymentSummary, flags } = data;
   const isPosted = isPayRunPosted(data.status);
 
-  return (
-    <PageShell size="lg">
-      <PayrollNav />
+  useEffect(() => {
+    if (achError?.trim()) {
+      toast.error(achError);
+    }
+  }, [achError]);
 
+  return (
+    <>
       <PageHeader
         title={`Payments · ${data.runNumber}`}
         description="Payment snapshots are frozen after prepare — changing employee bank accounts later does not rewrite these rows."
-        backHref={`/payroll/runs/${data.payRunId}`}
-        backLabel="Pay run"
         actions={
           <PageActionsEnd>
-            {canManage && isPosted && !paymentSummary.prepared ? (
+            {capabilities.canPrepare && isPosted && !paymentSummary.prepared ? (
               <PaymentActionForm
                 action={preparePayRunPayments}
                 hidden={{ payRunId: data.payRunId }}
@@ -131,9 +148,20 @@ export function PayRunPaymentsView({
                 </Button>
               </PaymentActionForm>
             ) : null}
-            {canManage && isPosted && paymentSummary.prepared ? (
+            {isPosted && paymentSummary.prepared ? (
               <>
-                {flags.manualPaymentEnabled ? (
+                {flags.achExportEnabled ? (
+                  <Button
+                    nativeButton={false}
+                    render={
+                      <Link href={`/payroll/runs/${data.payRunId}/ach`} />
+                    }
+                  >
+                    <Landmark />
+                    FCB ACH salary file
+                  </Button>
+                ) : null}
+                {capabilities.canCreateBatch && flags.manualPaymentEnabled ? (
                   <PaymentActionForm
                     action={createPayRunPaymentBatch}
                     hidden={{ payRunId: data.payRunId, mode: "manual" }}
@@ -144,28 +172,41 @@ export function PayRunPaymentsView({
                     </Button>
                   </PaymentActionForm>
                 ) : null}
-                {flags.achExportEnabled ? (
-                  <PaymentActionForm
-                    action={createPayRunPaymentBatch}
-                    hidden={{ payRunId: data.payRunId, mode: "ach" }}
-                  >
-                    <Button type="submit">
-                      <Landmark />
-                      Generate ACH batch
+                {capabilities.canExportFiles ? (
+                  <>
+                    <Button
+                      nativeButton={false}
+                      variant="outline"
+                      render={
+                        <Link href={`/payroll/runs/${data.payRunId}/bank-export`} />
+                      }
+                    >
+                      <Download />
+                      Bank CSV
                     </Button>
-                  </PaymentActionForm>
+                    <Button
+                      nativeButton={false}
+                      variant="outline"
+                      render={
+                        <Link
+                          href={`/payroll/runs/${data.payRunId}/bank-export-xlsx`}
+                        />
+                      }
+                    >
+                      <Download />
+                      Download Excel (bank entry)
+                    </Button>
+                  </>
                 ) : null}
-                <Button
-                  nativeButton={false}
-                  variant="outline"
-                  render={
-                    <Link href={`/payroll/runs/${data.payRunId}/bank-export`} />
-                  }
-                >
-                  <Download />
-                  Bank CSV
-                </Button>
               </>
+            ) : null}
+            {isPosted &&
+            !paymentSummary.prepared &&
+            capabilities.canExportFiles ? (
+              <p className="max-w-xs text-xs text-muted-foreground sm:text-right">
+                Prepare payments first to freeze bank lines. Excel/CSV before
+                prepare use live payslip distribution.
+              </p>
             ) : null}
           </PageActionsEnd>
         }
@@ -181,50 +222,99 @@ export function PayRunPaymentsView({
       {!flags.achExportEnabled ? (
         <div
           role="status"
-          className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm"
+          className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
         >
           <p className="font-medium">ACH export is disabled</p>
           <p className="mt-1 text-muted-foreground">
-            Enable <code className="text-xs">ACH_EXPORT_ENABLED</code> in
-            Administration → Feature controls when your bank layout is
-            confirmed. Until then, use{" "}
-            <strong>Manual register batch</strong> or <strong>Bank CSV</strong>{" "}
-            — both remain available when manual payment export is on.
+            Turn on ACH export in{" "}
+            <Link
+              href="/payroll/settings/ach"
+              className="underline underline-offset-2"
+            >
+              ACH settings
+            </Link>
+            . Until then, use <strong>Manual register batch</strong>,{" "}
+            <strong>Bank CSV</strong>, or{" "}
+            <strong>Download Excel (bank entry)</strong> after prepare.
           </p>
         </div>
       ) : null}
 
-      <section className="mb-8 grid grid-cols-2 gap-6 md:grid-cols-4">
-        <div>
-          <p className="text-xs text-muted-foreground">Prepared</p>
-          <p className="mt-1 text-lg font-medium">
-            {paymentSummary.prepared ? "Yes" : "No"}
+      {isPosted && !paymentSummary.prepared ? (
+        <div
+          role="status"
+          className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+        >
+          <p className="font-medium">Payments not prepared</p>
+          <p className="mt-1 text-muted-foreground">
+            Prepare to freeze disbursement snapshots. If you download Excel/CSV
+            before prepare, rows use live payslip bank distribution (not a
+            frozen payment batch).
           </p>
+          {capabilities.canExportFiles ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                nativeButton={false}
+                size="sm"
+                variant="outline"
+                render={
+                  <Link href={`/payroll/runs/${data.payRunId}/bank-export-xlsx`} />
+                }
+              >
+                <Download />
+                Excel (live snapshot)
+              </Button>
+              <Button
+                nativeButton={false}
+                size="sm"
+                variant="outline"
+                render={
+                  <Link href={`/payroll/runs/${data.payRunId}/bank-export`} />
+                }
+              >
+                <Download />
+                CSV (live snapshot)
+              </Button>
+            </div>
+          ) : null}
         </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Payments</p>
-          <p className="mt-1 text-lg font-medium">
-            {paymentSummary.paymentCount}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Ready</p>
-          <p className="mt-1 text-lg font-medium">{paymentSummary.readyCount}</p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Allocated</p>
-          <p className="mt-1 text-lg font-medium">
-            {paymentSummary.totalAllocatedLabel}
-          </p>
-        </div>
-      </section>
+      ) : null}
+
+      {flags.achExportEnabled && !flags.allowBatchSelfApproval ? (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Maker-checker is on: the user who prepares a batch cannot approve it
+          unless <code className="text-xs">ALLOW_BATCH_SELF_APPROVAL</code> is
+          enabled.
+        </p>
+      ) : null}
+
+      <HubMetricGrid columns={4} className="mb-8">
+        <HubMetricTile
+          label="Prepared"
+          value={paymentSummary.prepared ? "Yes" : "No"}
+          icon={CheckCircle2}
+        />
+        <HubMetricTile
+          label="Payments"
+          value={paymentSummary.paymentCount}
+          icon={Wallet}
+        />
+        <HubMetricTile
+          label="Ready"
+          value={paymentSummary.readyCount}
+          icon={CheckCircle2}
+        />
+        <HubMetricTile
+          label="Allocated"
+          value={paymentSummary.totalAllocatedLabel}
+          icon={Landmark}
+        />
+      </HubMetricGrid>
 
       <section className="mb-10">
         <SectionHeading>Payment batches</SectionHeading>
         {data.batches.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            No payment batches yet.
-          </p>
+          <HubEmptyState className="mt-3" message="No payment batches yet." />
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
@@ -280,6 +370,15 @@ export function PayRunPaymentsView({
                             Download
                           </Button>
                         ) : null}
+                        <Button
+                          nativeButton={false}
+                          size="sm"
+                          variant="outline"
+                          render={<Link href={batch.fcbWorksheetHref} />}
+                        >
+                          <Download />
+                          FCB worksheet
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -343,23 +442,28 @@ export function PayRunPaymentsView({
           </div>
         )}
       </section>
-    </PageShell>
+    </>
   );
 }
 
+export type AchPaymentBatchCapabilities = {
+  canApprove: boolean;
+  canGenerate: boolean;
+  canCancel: boolean;
+  canRelease: boolean;
+  canReconcile: boolean;
+  canManageReturns: boolean;
+};
+
 export function AchPaymentBatchDetailView({
   batch,
-  canManage,
-  canManageReturns = false,
+  capabilities,
 }: {
   batch: AchPaymentBatchDetailData;
-  canManage: boolean;
-  canManageReturns?: boolean;
+  capabilities: AchPaymentBatchCapabilities;
 }) {
   return (
-    <PageShell size="lg">
-      <PayrollNav />
-
+    <>
       <PageHeader
         title={batch.batchNumber}
         description={`${batch.profile.name}${batch.profile.isPlaceholder ? " · Placeholder / requires bank confirmation" : ""} · ${batch.detailCount} lines · ${batch.controlTotalLabel}`}
@@ -367,7 +471,7 @@ export function AchPaymentBatchDetailView({
         backLabel="Payments"
         actions={
           <PageActionsEnd>
-            {canManage && batch.canApprove ? (
+            {capabilities.canApprove && batch.canApprove ? (
               <PaymentActionForm
                 action={approvePayRunPaymentBatch}
                 hidden={{
@@ -375,13 +479,13 @@ export function AchPaymentBatchDetailView({
                   payRunId: batch.payRun.id,
                 }}
               >
-                <Button type="submit">
+                <Button type="submit" variant="success">
                   <CheckCircle2 />
                   Approve batch
                 </Button>
               </PaymentActionForm>
             ) : null}
-            {canManage && batch.canGenerate ? (
+            {capabilities.canGenerate && batch.canGenerate ? (
               <PaymentActionForm
                 action={generatePayRunPaymentBatchFile}
                 hidden={{
@@ -395,6 +499,46 @@ export function AchPaymentBatchDetailView({
                 </Button>
               </PaymentActionForm>
             ) : null}
+            {capabilities.canRelease && batch.canRelease ? (
+              <PaymentActionForm
+                action={releasePayRunPaymentBatch}
+                hidden={{
+                  batchId: batch.id,
+                  payRunId: batch.payRun.id,
+                }}
+              >
+                <Button type="submit" variant="outline">
+                  Mark released
+                </Button>
+              </PaymentActionForm>
+            ) : null}
+            {capabilities.canReconcile && batch.canReconcile ? (
+              <PaymentActionForm
+                action={reconcilePayRunPaymentBatch}
+                hidden={{
+                  batchId: batch.id,
+                  payRunId: batch.payRun.id,
+                }}
+              >
+                <Button type="submit" variant="outline">
+                  Mark reconciled
+                </Button>
+              </PaymentActionForm>
+            ) : null}
+            {capabilities.canCancel && batch.canCancel ? (
+              <PaymentActionForm
+                action={cancelPayRunPaymentBatch}
+                hidden={{
+                  batchId: batch.id,
+                  payRunId: batch.payRun.id,
+                  reason: "Cancelled from payment batch detail",
+                }}
+              >
+                <Button type="submit" variant="destructive">
+                  Cancel batch
+                </Button>
+              </PaymentActionForm>
+            ) : null}
             {batch.downloadHref ? (
               <Button
                 nativeButton={false}
@@ -404,41 +548,84 @@ export function AchPaymentBatchDetailView({
                 Download
               </Button>
             ) : null}
+            <Button
+              nativeButton={false}
+              variant="outline"
+              render={<Link href={batch.fcbWorksheetHref} />}
+            >
+              <Download />
+              FCB manual worksheet
+            </Button>
           </PageActionsEnd>
         }
       />
 
-      <section className="mb-8 grid grid-cols-2 gap-6 md:grid-cols-4">
-        <div>
+      {batch.approvalBlockedReason ? (
+        <div
+          role="status"
+          className="mb-4 rounded-md border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+        >
+          <p className="font-medium">Approval blocked</p>
+          <p className="mt-1 text-muted-foreground">
+            {batch.approvalBlockedReason}
+          </p>
+        </div>
+      ) : null}
+
+      {batch.importDisabledReason ? (
+        <div
+          role="status"
+          className="mb-4 rounded-md border border-border/70 bg-muted/30 px-4 py-3 text-sm"
+        >
+          <p className="font-medium">
+            First Citizens import file unavailable
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            {batch.importDisabledReason} Use the{" "}
+            <strong>FCB manual worksheet</strong> for Business Online template
+            entry, or clear the import kill switch on the export profile.
+          </p>
+        </div>
+      ) : null}
+
+      <HubMetricGrid columns={4} className="mb-8">
+        <HubPanel>
           <p className="text-xs text-muted-foreground">Status</p>
-          <p className="mt-1">
+          <div className="mt-2">
             <Badge variant={statusBadgeVariant(batch.status)}>
               {batch.status}
             </Badge>
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Adapter</p>
-          <p className="mt-1 text-sm font-medium">
-            {batch.profile.adapterKind}
-            {batch.profile.isPlaceholder
+          </div>
+        </HubPanel>
+        <HubMetricTile
+          label="Adapter"
+          value={`${batch.profile.adapterKind}${
+            batch.profile.isPlaceholder
               ? " · Placeholder / requires bank confirmation"
-              : ""}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">File</p>
-          <p className="mt-1 text-sm font-medium">
-            {batch.fileName ?? "Not generated"}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs text-muted-foreground">Content hash</p>
-          <p className="mt-1 truncate font-mono text-xs">
-            {batch.fileContentHash ?? "—"}
-          </p>
-        </div>
-      </section>
+              : ""
+          }`}
+          icon={Landmark}
+        />
+        <HubMetricTile
+          label="File"
+          value={batch.fileName ?? "Not generated"}
+          icon={FileText}
+        />
+        <HubMetricTile
+          label="Content hash"
+          value={batch.fileContentHash ?? "—"}
+          icon={FileText}
+        />
+      </HubMetricGrid>
+
+      {batch.validationSummary != null ? (
+        <section className="mb-8">
+          <SectionHeading>Readiness / validation</SectionHeading>
+          <pre className="mt-3 max-h-64 overflow-auto rounded-md border border-border/70 bg-muted/20 p-3 text-xs">
+            {JSON.stringify(batch.validationSummary, null, 2)}
+          </pre>
+        </section>
+      ) : null}
 
       <section>
         <SectionHeading>Batch details</SectionHeading>
@@ -459,13 +646,13 @@ export function AchPaymentBatchDetailView({
             <tbody>
               {batch.details.map((detail) => {
                 const canReturn =
-                  canManageReturns &&
+                  capabilities.canManageReturns &&
                   (detail.allocationStatus === "EXPORTED" ||
                     detail.allocationStatus === "INCLUDED_IN_BATCH" ||
                     detail.allocationStatus === "READY" ||
                     detail.allocationStatus === "PAID");
                 const canResolve =
-                  canManageReturns &&
+                  capabilities.canManageReturns &&
                   (detail.allocationStatus === "RETURNED" ||
                     detail.allocationStatus === "REJECTED" ||
                     detail.allocationStatus === "FAILED");
@@ -579,6 +766,6 @@ export function AchPaymentBatchDetailView({
           </table>
         </div>
       </section>
-    </PageShell>
+    </>
   );
 }
